@@ -1,4 +1,5 @@
 #if canImport(XCTest) && (os(macOS) || os(iOS) || os(tvOS) || os(visionOS))
+    import TestCommons
     import XCTest
 
     /// Answers the first of `prompts` that covers the app under test.
@@ -102,8 +103,10 @@
                 screenshot.lifetime = .keepAlways
                 activity.add(screenshot)
                 for timeout in [2.0, 3.0] {
-                    guard (try? button.snapshot()) != nil else { return true }
-                    button.tap()
+                    guard let snapshot = try? button.snapshot() else { return true }
+                    // A tap computes a hit point like hittability does, so a snapshot without
+                    // geometry skips this attempt instead of recording a failure.
+                    if FrameGeometry.isUsable(snapshot.frame) { button.tap() }
                     if prompt.waitForNonExistence(timeout: timeout) { return true }
                 }
                 return false

@@ -12,19 +12,16 @@
         }
 
         @Test(arguments: [
-            (CGRect?.none, false),
-            (CGRect.zero, false),
-            (CGRect(x: 10, y: 10, width: 0, height: 44), false),
-            (CGRect.infinite, false),
-            (CGRect.null, false),
+            CGRect?.none, .zero, CGRect(x: 10, y: 10, width: 0, height: 44), .infinite, .null,
+            CGRect(x: CGFloat.nan, y: 0, width: 80, height: 44),
         ])
-        func hittabilityIsNotAskedWithoutAUsableFrame(frame: CGRect?, expected: Bool) {
+        func hittabilityIsNotAskedWithoutAUsableFrame(frame: CGRect?) {
             var asked = false
             let hittable = ElementCondition.isHittable(frame: frame) {
                 asked = true
                 return true
             }
-            #expect(hittable == expected)
+            #expect(!hittable)
             #expect(!asked)
         }
 

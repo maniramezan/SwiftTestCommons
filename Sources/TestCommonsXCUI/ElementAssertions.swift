@@ -310,6 +310,7 @@
             return true
         }
         let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
+        expectation.expectationDescription = "Element to \(condition.description)"
         result = XCTWaiter.wait(for: [expectation], timeout: timeout)
         return result == .completed
     }

@@ -1,4 +1,5 @@
 #if canImport(XCTest) && (os(macOS) || os(iOS) || os(tvOS) || os(visionOS))
+    import TestCommons
     import XCTest
 
     enum ElementCondition {
@@ -63,12 +64,12 @@
         }
     }
     extension XCUIElement {
-        /// Whether this element exists, has a nonempty frame, and is hittable.
+        /// Whether this element exists, has a usable frame, and is hittable.
         ///
-        /// Asking an element without a usable frame for hittability, such as one an alert hides,
-        /// records a test failure instead of returning false on some OS releases, so the frame
-        /// is read from one snapshot first. A snapshot of a missing element throws instead of
-        /// failing the test.
+        /// A snapshot can come back without geometry, every frame null up to the window, as seen
+        /// on an iOS 26 simulator, and asking such an element for hittability records a test
+        /// failure instead of returning false. So the frame is read from one snapshot first; a
+        /// snapshot of a missing element throws instead of failing the test.
         @MainActor
         var isHittableWithFrame: Bool {
             ElementCondition.isHittable(frame: try? snapshot().frame) { isHittable }
@@ -77,9 +78,9 @@
 
     extension ElementCondition {
         /// Whether an element with `frame`, nil when it is missing, is hittable. `isHittable` is
-        /// asked only when the frame is nonempty and finite.
+        /// asked only when ``FrameGeometry/isUsable(_:)`` accepts the frame.
         static func isHittable(frame: CGRect?, isHittable: () -> Bool) -> Bool {
-            guard let frame, !frame.isEmpty, !frame.isInfinite else { return false }
+            guard let frame, FrameGeometry.isUsable(frame) else { return false }
             return isHittable()
         }
     }

@@ -13,7 +13,7 @@
     public func uniqueHittableElement(
         in query: XCUIElementQuery, file: StaticString = #filePath, line: UInt = #line
     ) -> XCUIElement? {
-        let matches = query.allElementsBoundByIndex.filter { $0.exists && $0.isHittable }
+        let matches = query.allElementsBoundByIndex.filter(\.isHittableWithFrame)
         guard matches.count <= 1 else {
             XCTFail(
                 "Expected one hittable element, found \(matches.count).\n\(query.debugDescription)", file: file,
