@@ -25,7 +25,7 @@ func submitWhenReady(in app: XCUIApplication) {
 }
 ```
 
-``waitForExistence(_:timeout:named:file:line:)`` checks hierarchy membership only.
+``waitForExistence(_:timeout:answering:lookFirst:named:file:line:)`` checks hierarchy membership only.
 ``waitForValue(_:on:timeout:named:file:line:)`` compares an exact accessibility value;
 ``waitForValueContaining(_:on:timeout:named:file:line:)`` compares a literal substring.
 Both string comparisons are case-sensitive and require existence within the same
@@ -35,6 +35,34 @@ Each wait records an XCTest failure on timeout and returns a discardable `Bool`.
 Use the returned flag to stop an interaction that requires a successful wait.
 Ignoring it still reports the assertion failure but allows subsequent code to run.
 Pass a nonnegative timeout in seconds; the package supplies no application-specific default.
+
+### Answer system prompts while waiting
+
+A system prompt can cover the app after an action, such as iOS's "Save Password?" sheet after a
+credential form submits. Pass it to a wait with `answering:`: when a look fails, the wait answers
+the prompt with a harmless button, records the answer as an activity with a screenshot, and looks
+again with the whole timeout, so the total can reach about twice it. A look that succeeds returns
+without looking for a prompt, so wait for something the prompt covers, such as the next control
+becoming hittable. Use `lookFirst` right after a form submits, when evaluating an element under
+the prompt can raise an error.
+
+```swift
+import XCTest
+import TestCommonsXCUI
+
+@MainActor
+func signIn(in app: XCUIApplication) {
+    app.buttons["sign-in"].tap()
+    TestCommonsXCUI.waitForHittability(
+        app.buttons["continue"], timeout: 10, answering: [.savePassword], lookFirst: true)
+}
+```
+
+For any other condition, ``waitAnsweringSystemPrompts(_:timeout:lookFirst:until:)`` takes a
+closure that waits for at most the seconds it is given and returns whether the condition holds.
+The closure must not assert. ``answerSystemPrompts(_:)`` answers once, without waiting.
+Prompts are looked for in `XCUIApplication()`, which needs the UI test target's Target Application;
+describe other prompts, or another app, with ``SystemPrompt`` and ``SystemPrompt/appearing(in:)``.
 
 ### Preserve failure locations in adapters
 

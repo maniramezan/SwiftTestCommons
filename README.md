@@ -242,6 +242,17 @@ match the requested state, within one timeout budget. Label waits observe labels
 waits observe values. Qualify the helper with `TestCommonsXCUI` when a test target still
 has a local helper with the same name.
 
+`waitForExistence`, `waitForHittability`, and `waitForAbsence` also answer a system prompt
+that covers the app when a look fails, such as iOS's "Save Password?" sheet after a sign-in:
+
+```swift
+TestCommonsXCUI.waitForHittability(continueButton, timeout: 10, answering: [.savePassword])
+```
+
+The answer is recorded as an activity with a screenshot, and the look restarts with the whole
+timeout. `waitAnsweringSystemPrompts(_:timeout:lookFirst:until:)` does the same for any
+condition, and `SystemPrompt` describes other prompts.
+
 `container.scrollUpUntilHittable(child, maxAttempts:)`, `scrollDownUntilHittable`,
 `scrollLeftUntilHittable`, and `scrollRightUntilHittable` perform bounded swipes and return
 whether the child exists and is hittable. They check after the final swipe and make no swipes

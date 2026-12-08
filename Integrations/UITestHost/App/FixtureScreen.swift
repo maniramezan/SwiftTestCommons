@@ -11,6 +11,7 @@ struct FixtureScreen: View {
         case "states": StatesScreen()
         case "text": TextScreen()
         case "row": RowScreen()
+        case "prompts": PromptsScreen()
         default: Text("Unknown fixture screen").accessibilityIdentifier("unknown")
         }
     }

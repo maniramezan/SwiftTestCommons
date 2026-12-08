@@ -10,6 +10,11 @@
     /// - Parameters:
     ///   - element: The element expected to appear in the accessibility hierarchy.
     ///   - timeout: The maximum wait duration, in seconds. Pass a nonnegative value.
+    ///   - prompts: System prompts to answer when a look fails, such as
+    ///     ``SystemPrompt/savePassword``; see ``waitAnsweringSystemPrompts(_:timeout:lookFirst:until:)``.
+    ///     A prompt restarts the timeout, so the total can reach about twice it. With none, the
+    ///     wait is a single look.
+    ///   - lookFirst: Whether to answer a prompt already up before the first look, while its owner runs.
     ///   - name: Optional logical control name included in failure diagnostics.
     ///   - file: The calling test's source file. Leave the default to preserve its location.
     ///   - line: The calling test's source line. Leave the default to preserve its location.
@@ -18,9 +23,15 @@
     @discardableResult
     public func waitForExistence(
         _ element: XCUIElement, timeout: TimeInterval,
+        answering prompts: [SystemPrompt] = [], lookFirst: Bool = false,
         named name: String = "Element", file: StaticString = #filePath, line: UInt = #line
     ) -> Bool {
-        let succeeded = element.waitForExistence(timeout: timeout)
+        let succeeded =
+            prompts.isEmpty
+            ? element.waitForExistence(timeout: timeout)
+            : waitAnsweringSystemPrompts(prompts, timeout: timeout, lookFirst: lookFirst) {
+                element.waitForExistence(timeout: $0)
+            }
         XCTAssertTrue(
             succeeded, "\(name) did not exist before the timeout.\n\(element.debugDescription)",
             file: file, line: line)
@@ -105,6 +116,11 @@
     /// - Parameters:
     ///   - element: The element to observe.
     ///   - timeout: The nonnegative total wait budget in seconds.
+    ///   - prompts: System prompts to answer when a look fails, such as
+    ///     ``SystemPrompt/savePassword``; see ``waitAnsweringSystemPrompts(_:timeout:lookFirst:until:)``.
+    ///     A prompt restarts the timeout, so the total can reach about twice it. With none, the
+    ///     wait is a single look.
+    ///   - lookFirst: Whether to answer a prompt already up before the first look, while its owner runs.
     ///   - name: Optional logical control name for diagnostics.
     ///   - file: The calling test's file.
     ///   - line: The calling test's line.
@@ -113,9 +129,12 @@
     @discardableResult
     public func waitForHittability(
         _ element: XCUIElement, timeout: TimeInterval,
+        answering prompts: [SystemPrompt] = [], lookFirst: Bool = false,
         named name: String = "Element", file: StaticString = #filePath, line: UInt = #line
     ) -> Bool {
-        waitForElement(element, condition: .hittable, timeout: timeout, name: name, file: file, line: line)
+        waitForElement(
+            element, condition: .hittable, timeout: timeout, answering: prompts, lookFirst: lookFirst,
+            name: name, file: file, line: line)
     }
 
     /// Waits for an element to disappear, reporting failure at the caller.
@@ -124,6 +143,11 @@
     /// - Parameters:
     ///   - element: The element to observe.
     ///   - timeout: The nonnegative total wait budget in seconds.
+    ///   - prompts: System prompts to answer when a look fails, such as
+    ///     ``SystemPrompt/savePassword``; see ``waitAnsweringSystemPrompts(_:timeout:lookFirst:until:)``.
+    ///     A prompt restarts the timeout, so the total can reach about twice it. With none, the
+    ///     wait is a single look.
+    ///   - lookFirst: Whether to answer a prompt already up before the first look, while its owner runs.
     ///   - name: Optional logical control name for diagnostics.
     ///   - file: The calling test's file.
     ///   - line: The calling test's line.
@@ -132,9 +156,15 @@
     @discardableResult
     public func waitForAbsence(
         _ element: XCUIElement, timeout: TimeInterval,
+        answering prompts: [SystemPrompt] = [], lookFirst: Bool = false,
         named name: String = "Element", file: StaticString = #filePath, line: UInt = #line
     ) -> Bool {
-        let succeeded = element.waitForNonExistence(timeout: timeout)
+        let succeeded =
+            prompts.isEmpty
+            ? element.waitForNonExistence(timeout: timeout)
+            : waitAnsweringSystemPrompts(prompts, timeout: timeout, lookFirst: lookFirst) {
+                element.waitForNonExistence(timeout: $0)
+            }
         XCTAssertTrue(
             succeeded,
             "\(name) did not \(ElementCondition.absent.description) before the timeout.\n\(element.debugDescription)",
@@ -251,17 +281,36 @@
     @MainActor
     func waitForElement(
         _ element: XCUIElement, condition: ElementCondition, timeout: TimeInterval,
+        answering prompts: [SystemPrompt] = [], lookFirst: Bool = false,
         name: String, file: StaticString, line: UInt
     ) -> Bool {
-        let predicate = condition.predicate
-        if predicate.evaluate(with: element) { return true }
-        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
-        let result = XCTWaiter.wait(for: [expectation], timeout: timeout)
-        let succeeded = result == .completed
+        var result: XCTWaiter.Result = .timedOut
+        let succeeded =
+            prompts.isEmpty
+            ? elementWait(element, condition: condition, timeout: timeout, result: &result)
+            : waitAnsweringSystemPrompts(prompts, timeout: timeout, lookFirst: lookFirst) {
+                elementWait(element, condition: condition, timeout: $0, result: &result)
+            }
         XCTAssertTrue(
             succeeded,
             "\(name) did not \(condition.description) before the timeout (\(result)).\n\(element.debugDescription)",
             file: file, line: line)
         return succeeded
+    }
+
+    /// Waits for `condition` on `element` without asserting, recording XCTest's verdict in `result`.
+    @MainActor
+    func elementWait(
+        _ element: XCUIElement, condition: ElementCondition, timeout: TimeInterval,
+        result: inout XCTWaiter.Result
+    ) -> Bool {
+        let predicate = condition.predicate
+        if predicate.evaluate(with: element) {
+            result = .completed
+            return true
+        }
+        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
+        result = XCTWaiter.wait(for: [expectation], timeout: timeout)
+        return result == .completed
     }
 #endif

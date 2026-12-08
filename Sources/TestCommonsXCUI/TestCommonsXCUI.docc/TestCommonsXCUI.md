@@ -23,7 +23,7 @@ Keep application launch configuration and accessibility identifiers in your own 
 
 ### Element state assertions
 
-- ``waitForExistence(_:timeout:named:file:line:)``
+- ``waitForExistence(_:timeout:answering:lookFirst:named:file:line:)``
 - ``waitForEnabled(_:timeout:named:file:line:)``
 - ``waitForValue(_:on:timeout:named:file:line:)``
 - ``waitForValueContaining(_:on:timeout:named:file:line:)``
@@ -33,10 +33,16 @@ Keep application launch configuration and accessibility identifiers in your own 
 
 ### Interaction readiness
 
-- ``waitForHittability(_:timeout:named:file:line:)``
-- ``waitForAbsence(_:timeout:named:file:line:)``
+- ``waitForHittability(_:timeout:answering:lookFirst:named:file:line:)``
+- ``waitForAbsence(_:timeout:answering:lookFirst:named:file:line:)``
 - ``waitForLabel(_:on:timeout:named:file:line:)``
 - ``waitForLabelContaining(_:on:timeout:named:file:line:)``
+
+### System prompts
+
+- ``SystemPrompt``
+- ``answerSystemPrompts(_:)``
+- ``waitAnsweringSystemPrompts(_:timeout:lookFirst:until:)``
 
 ### Layout assertions
 
