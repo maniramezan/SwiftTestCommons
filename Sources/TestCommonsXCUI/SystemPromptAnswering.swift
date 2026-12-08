@@ -82,6 +82,7 @@
 
     /// Presses the first of `buttonLabels` on a sheet or alert in `host` titled with one of
     /// `titlePrefixes`, once more if the prompt stays: a prompt still sliding in can drop a press.
+    @available(tvOS, unavailable)
     @MainActor
     func pressPromptButton(
         in host: XCUIApplication, name: String, titlePrefixes: [String], buttonLabels: [String]

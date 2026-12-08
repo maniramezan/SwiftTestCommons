@@ -12,6 +12,9 @@ A prompt is looked for in the app under test and in its owner while the owner ru
 under test is `XCUIApplication()`, which needs the UI test target's Target Application; name
 another app with ``appearing(in:)``.
 
+tvOS has no taps, so ``savePassword`` and the button-label initializer are unavailable there;
+describe a tvOS prompt with ``init(name:ownerBundleIdentifier:answer:)``.
+
 ## Topics
 
 ### Known prompts

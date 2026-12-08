@@ -29,6 +29,10 @@
         ///   - ownerBundleIdentifier: The bundle identifier of the process that draws the prompt.
         ///   - titlePrefixes: The beginnings of the prompt's titles, in the device's language.
         ///   - buttonLabels: The labels of the buttons that dismiss the prompt harmlessly.
+        ///
+        /// Unavailable on tvOS, which has no taps; describe the answer with
+        /// ``init(name:ownerBundleIdentifier:answer:)`` there.
+        @available(tvOS, unavailable)
         public init(
             name: String, ownerBundleIdentifier: String, titlePrefixes: [String], buttonLabels: [String]
         ) {
@@ -81,7 +85,8 @@
         /// Its titles are English: the prompt follows the device's language, not the app's
         /// `-AppleLanguages`, so run on an English device or describe your own ``SystemPrompt``.
         /// Pass it only to waits right after a credential form submits: an app alert titled like
-        /// it, with one of its buttons, would be answered too.
+        /// it, with one of its buttons, would be answered too. Unavailable on tvOS.
+        @available(tvOS, unavailable)
         public static let savePassword = SystemPrompt(
             name: "Save Password",
             ownerBundleIdentifier: "com.apple.SafariViewService",

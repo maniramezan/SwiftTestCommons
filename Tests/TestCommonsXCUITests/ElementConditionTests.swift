@@ -5,11 +5,43 @@
     @testable import TestCommonsXCUI
 
     struct ElementConditionTests {
-        @Test(arguments: [true, false], [true, false])
-        func hittabilityRequiresExistence(exists: Bool, hittable: Bool) {
-            let attributes: NSDictionary = ["exists": exists, "isHittable": hittable]
-            #expect(ElementCondition.hittable.predicate.evaluate(with: attributes) == (exists && hittable))
+        @Test(arguments: [true, false])
+        func absenceIsNonExistence(exists: Bool) {
+            let attributes: NSDictionary = ["exists": exists]
             #expect(ElementCondition.absent.predicate.evaluate(with: attributes) == !exists)
+        }
+
+        @Test(arguments: [
+            (CGRect?.none, false),
+            (CGRect.zero, false),
+            (CGRect(x: 10, y: 10, width: 0, height: 44), false),
+            (CGRect.infinite, false),
+            (CGRect.null, false),
+        ])
+        func hittabilityIsNotAskedWithoutAUsableFrame(frame: CGRect?, expected: Bool) {
+            var asked = false
+            let hittable = ElementCondition.isHittable(frame: frame) {
+                asked = true
+                return true
+            }
+            #expect(hittable == expected)
+            #expect(!asked)
+        }
+
+        @Test(arguments: [true, false])
+        func hittabilityIsAskedForAUsableFrame(hittable: Bool) {
+            var asked = false
+            let result = ElementCondition.isHittable(frame: CGRect(x: 0, y: 0, width: 80, height: 44)) {
+                asked = true
+                return hittable
+            }
+            #expect(result == hittable)
+            #expect(asked)
+        }
+
+        @Test func theHittablePredicateRejectsAnythingButAnElement() {
+            let attributes: NSDictionary = ["exists": true, "isHittable": true]
+            #expect(!ElementCondition.hittable.predicate.evaluate(with: attributes))
         }
 
         @Test func labelsAreLiteralAndRequireExistence() {
