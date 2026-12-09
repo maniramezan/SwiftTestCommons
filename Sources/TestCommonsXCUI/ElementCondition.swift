@@ -1,4 +1,5 @@
 #if canImport(XCTest) && (os(macOS) || os(iOS) || os(tvOS) || os(visionOS))
+    import TestCommons
     import XCTest
 
     enum ElementCondition {
@@ -16,7 +17,10 @@
         var predicate: NSPredicate {
             switch self {
             case .hittable:
-                NSPredicate(format: "exists == true AND isHittable == true")
+                NSPredicate { object, _ in
+                    guard let element = object as? XCUIElement else { return false }
+                    return MainActor.assumeIsolated { element.isHittableWithFrame }
+                }
             case .selected:
                 NSPredicate(format: "exists == true AND isSelected == true")
             case .focused:
@@ -57,6 +61,27 @@
         /// Matches a query whose `count` equals `count`.
         static func queryCount(_ count: Int) -> NSPredicate {
             NSPredicate(format: "count == %d", count)
+        }
+    }
+    extension XCUIElement {
+        /// Whether this element exists, has a usable frame, and is hittable.
+        ///
+        /// A snapshot can come back without geometry, every frame null up to the window, as seen
+        /// on an iOS 26 simulator, and asking such an element for hittability records a test
+        /// failure instead of returning false. So the frame is read from one snapshot first; a
+        /// snapshot of a missing element throws instead of failing the test.
+        @MainActor
+        var isHittableWithFrame: Bool {
+            ElementCondition.isHittable(frame: try? snapshot().frame) { isHittable }
+        }
+    }
+
+    extension ElementCondition {
+        /// Whether an element with `frame`, nil when it is missing, is hittable. `isHittable` is
+        /// asked only when ``FrameGeometry/isUsable(_:)`` accepts the frame.
+        static func isHittable(frame: CGRect?, isHittable: () -> Bool) -> Bool {
+            guard let frame, FrameGeometry.isUsable(frame) else { return false }
+            return isHittable()
         }
     }
 #endif
