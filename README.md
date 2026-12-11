@@ -259,11 +259,11 @@ whether the child exists and is hittable. They check after the final swipe and m
 for nonpositive budgets. Fast swipes fling, so pass `velocity: .slow` for small targets.
 Assert the returned flag when revealing the child is required for the next interaction.
 
-`scrollVerticallyUntilHittable(_:maxAttempts:in:)` and `scrollHorizontallyUntilHittable` use
+`scrollVerticallyUntilHittable(_:maxAttempts:revealingAbove:in:)` and `scrollHorizontallyUntilHittable` use
 short drags inside the scroll container that owns the child, resolved from one accessibility
 snapshot per attempt. They drag toward a target whose frame is known, and reverse when content
-stops moving at the end of a lazy list. Pass `in: app` when the app was launched by bundle
-identifier.
+stops moving at the end of a lazy list. Pass `revealingAbove: true` to look above the viewport
+first, and `in: app` when the app was launched by bundle identifier.
 
 `attachDiagnostics` captures a screenshot and accessibility hierarchy with caller-chosen
 attachment lifetime. `configureLocale`, `configureLayoutDirection`, and
@@ -271,7 +271,9 @@ attachment lifetime. `configureLocale`, `configureLayoutDirection`, and
 app flags. `uniqueHittableElement` reports ambiguous visible queries. `replaceText` supports plain
 fields exposing their actual string contents, treats a placeholder value as empty, deletes per
 Unicode scalar so joined scripts clear fully, and verifies the final value. Secure fields need a
-caller-owned interaction strategy.
+caller-owned interaction strategy. `textInput(in:timeout:)` returns the field a query names when the
+identifier also matches other elements, such as a search bar's magnifier image, and leaves any other
+ambiguous query to fail.
 
 ## Related packages
 

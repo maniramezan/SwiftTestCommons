@@ -101,23 +101,30 @@
         /// when the child may not exist yet. Gesture points remain within the window and above
         /// the software keyboard. Content above the viewport is revealed with a downward drag.
         ///
+        /// Until the child's frame is known, drags reveal content below the viewport, or above it
+        /// with `revealingAbove`, and turn back once the content stops moving at its end.
+        ///
         /// - Parameters:
         ///   - child: The target with a nonempty, unique accessibility identifier.
         ///   - maxAttempts: The maximum number of drags; nonpositive values only check readiness.
+        ///   - revealingAbove: Whether to look above the viewport first, for a child expected
+        ///     there, such as a list's first rows after scrolling down.
         ///   - app: The application owning this element, for its window and keyboard frames.
         ///     Pass it when the app was launched by bundle identifier; nil uses the target app.
         /// - Returns: Whether the child exists and is hittable. Does not record an assertion.
         @MainActor
         @discardableResult
         public func scrollVerticallyUntilHittable(
-            _ child: XCUIElement, maxAttempts: Int, in app: XCUIApplication? = nil
+            _ child: XCUIElement, maxAttempts: Int, revealingAbove: Bool = false, in app: XCUIApplication? = nil
         ) -> Bool {
-            revealByDragging(child, axis: .vertical, direction: .leftToRight, maxAttempts: maxAttempts, app: app)
+            revealByDragging(
+                child, axis: .vertical, direction: .leftToRight, maxAttempts: maxAttempts,
+                reversedFirst: revealingAbove, app: app)
         }
 
         /// Reveals a child using bounded horizontal drags inside its owning scroll container.
         ///
-        /// Resolves the owning container like ``scrollVerticallyUntilHittable(_:maxAttempts:in:)``.
+        /// Resolves the owning container like ``scrollVerticallyUntilHittable(_:maxAttempts:revealingAbove:in:)``.
         /// Drags reveal content after the viewport in `direction`, or toward the target when its
         /// frame is known to lie beyond the other edge, such as a carousel's earlier pages.
         ///
@@ -134,7 +141,9 @@
             _ child: XCUIElement, maxAttempts: Int, direction: ReadingDirection = .leftToRight,
             in app: XCUIApplication? = nil
         ) -> Bool {
-            revealByDragging(child, axis: .horizontal, direction: direction, maxAttempts: maxAttempts, app: app)
+            revealByDragging(
+                child, axis: .horizontal, direction: direction, maxAttempts: maxAttempts, reversedFirst: false,
+                app: app)
         }
 
         /// Whether this element exists, lies at least partly within `viewport`, and is hittable.
@@ -149,12 +158,12 @@
         @MainActor
         private func revealByDragging(
             _ child: XCUIElement, axis: ScrollDrag.Axis, direction: ReadingDirection, maxAttempts: Int,
-            app: XCUIApplication?
+            reversedFirst: Bool, app: XCUIApplication?
         ) -> Bool {
             let app = app ?? XCUIApplication()
             var identifier = ""
             var previous: [CGRect]?
-            var reversed = false
+            var reversed = reversedFirst
             for _ in 0..<max(0, maxAttempts) {
                 let window = app.windows.firstMatch.frame
                 if child.isReady(within: window) { return true }

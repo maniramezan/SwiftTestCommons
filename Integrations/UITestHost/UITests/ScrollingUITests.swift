@@ -19,6 +19,20 @@ final class ScrollingUITests: XCTestCase {
     }
 
     @MainActor
+    func testARevealAboveLooksAboveTheViewportFirst() {
+        let app = launchFixture("split")
+        let main = app.scrollViews["main"]
+        XCTAssertTrue(TestCommonsXCUI.waitForExistence(main, timeout: 10))
+        XCTAssertTrue(main.scrollVerticallyUntilHittable(app.staticTexts["row-60"], maxAttempts: 30, in: app))
+        // The lazy list has released row 0, so only the first drag direction finds it in budget.
+        let firstRow = app.staticTexts["row-0"]
+        XCTAssertFalse(firstRow.exists, "Row 0 left the hierarchy.")
+        XCTAssertTrue(
+            main.scrollVerticallyUntilHittable(firstRow, maxAttempts: 14, revealingAbove: true, in: app),
+            "Reveal row 0 above")
+    }
+
+    @MainActor
     func testSwipeHelpersStopOnceTheChildIsHittable() {
         let app = launchFixture("split")
         let main = app.scrollViews["main"]

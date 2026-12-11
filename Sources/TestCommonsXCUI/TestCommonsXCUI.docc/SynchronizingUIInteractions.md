@@ -153,7 +153,7 @@ func checkHorizontalOrder(_ first: XCUIElement, _ second: XCUIElement) {
 ### Reveal a child with short drags
 
 For adaptive layouts with multiple panes, call
-``/TestCommonsXCUI/XCUIAutomation/XCUIElement/scrollVerticallyUntilHittable(_:maxAttempts:in:)``
+``/TestCommonsXCUI/XCUIAutomation/XCUIElement/scrollVerticallyUntilHittable(_:maxAttempts:revealingAbove:in:)``
 on the application or a common ancestor of the target. Give the target a unique,
 nonempty accessibility identifier. Before every drag, the helper takes one accessibility
 snapshot, resolves the smallest scroll container holding the identifier, and clips gesture
