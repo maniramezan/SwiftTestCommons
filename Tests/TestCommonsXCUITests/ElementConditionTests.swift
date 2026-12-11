@@ -6,6 +6,12 @@
 
     struct ElementConditionTests {
         @Test(arguments: [true, false])
+        func existenceIsExists(exists: Bool) {
+            let attributes: NSDictionary = ["exists": exists]
+            #expect(ElementCondition.exists.predicate.evaluate(with: attributes) == exists)
+        }
+
+        @Test(arguments: [true, false])
         func absenceIsNonExistence(exists: Bool) {
             let attributes: NSDictionary = ["exists": exists]
             #expect(ElementCondition.absent.predicate.evaluate(with: attributes) == !exists)
@@ -74,7 +80,8 @@
         }
 
         @Test(arguments: [
-            (ElementCondition.enabled, "exist and become enabled"),
+            (ElementCondition.exists, "exist"),
+            (.enabled, "exist and become enabled"),
             (.hittable, "exist and become hittable"),
             (.selected, "exist and become selected"),
             (.focused, "exist and gain focus"),

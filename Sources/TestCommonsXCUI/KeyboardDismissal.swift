@@ -21,7 +21,7 @@
     /// ### Defaults
     /// - ``returnKeyIdentifiers``
     /// - ``hideKeyLabels``
-    public struct KeyboardDismissal {
+    public struct KeyboardDismissal: Sendable {
         /// Presses whatever closes the keyboard, recording its own failure when it can't.
         let press: @MainActor (_ app: XCUIApplication, _ appFrame: CGRect, _ file: StaticString, _ line: UInt) -> Bool
 
@@ -164,7 +164,7 @@
         }
         XCTAssertTrue(
             shown,
-            "The keyboard was not on screen within \(timeout) seconds; a simulator that has seen a hardware keyboard keeps it minimized.\n\(app.keyboards.debugDescription)",
+            "The keyboard was not on screen within \(timeout) seconds; a simulator that has seen a hardware keyboard can keep it minimized.\n\(app.keyboards.debugDescription)",
             file: file, line: line)
         return shown
     }

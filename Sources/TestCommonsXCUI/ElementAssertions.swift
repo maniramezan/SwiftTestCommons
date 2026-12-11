@@ -131,8 +131,6 @@
     }
 
     /// Waits for an element to disappear, reporting failure at the caller.
-    ///
-    /// Uses XCTest's native non-existence wait.
     /// - Parameters:
     ///   - element: The element to observe.
     ///   - timeout: The nonnegative total wait budget in seconds.

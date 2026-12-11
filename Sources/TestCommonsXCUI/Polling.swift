@@ -14,24 +14,23 @@
         pause: (TimeInterval) -> Void = { RunLoop.current.run(until: Date().addingTimeInterval($0)) },
         until look: () -> Bool
     ) -> Bool {
-        let deadline = clock().advanced(by: .seconds(max(0, timeout)))
+        let start = clock()
         while true {
             if look() {
                 return true
             }
-            let remaining = clock().duration(to: deadline)
-            guard remaining > .zero else {
+            let remaining = remainingTimeout(timeout, elapsed: start.duration(to: clock()))
+            guard remaining > 0 else {
                 return false
             }
-            pause(min(interval, remaining.seconds))
+            pause(min(interval, remaining))
         }
     }
 
-    extension Duration {
-        /// This duration in seconds.
-        fileprivate var seconds: TimeInterval {
-            let (seconds, attoseconds) = components
-            return TimeInterval(seconds) + TimeInterval(attoseconds) / 1e18
-        }
+    /// The part of `timeout` left after `elapsed`, never negative.
+    func remainingTimeout(_ timeout: TimeInterval, elapsed: Duration) -> TimeInterval {
+        let components = elapsed.components
+        let seconds = Double(components.seconds) + Double(components.attoseconds) / 1e18
+        return max(0, timeout - seconds)
     }
 #endif

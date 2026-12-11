@@ -32,15 +32,15 @@
         return unreadable ? .unknown : .hidden
     }
 
-    /// The one frame among `frames` whose center lies within the app, or nil when there isn't
-    /// exactly one.
+    /// The one frame among `frames` that has an area and whose center lies within the app, or nil
+    /// when there isn't exactly one.
     ///
     /// A tap lands at the center, so a key that is only partly on screen with its center outside
-    /// the app does not count.
+    /// the app does not count, nor does a key of a hidden keyboard that keeps an empty frame.
     func singleTappableFrame(among frames: [CGRect], appFrame: CGRect) -> CGRect? {
         guard FrameGeometry.isUsable(appFrame) else { return nil }
         let tappable = frames.filter { frame in
-            hasGeometry(frame) && appFrame.contains(CGPoint(x: frame.midX, y: frame.midY))
+            FrameGeometry.isUsable(frame) && appFrame.contains(CGPoint(x: frame.midX, y: frame.midY))
         }
         return tappable.count == 1 ? tappable[0] : nil
     }

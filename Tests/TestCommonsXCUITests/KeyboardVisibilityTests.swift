@@ -65,6 +65,7 @@
             let keyboard = CGRect(x: 0, y: 620, width: 440, height: 336)
             #expect(keyboardVisibility(of: [keyboard], appFrame: appFrame) == .unknown)
         }
+
         @Test
         func theOneKeyCenteredInTheAppIsTappable() {
             let key = CGRect(x: 340, y: 880, width: 90, height: 44)
@@ -84,6 +85,15 @@
             let second = CGRect(x: 340, y: 880, width: 90, height: 44)
             #expect(singleTappableFrame(among: [], appFrame: app) == nil)
             #expect(singleTappableFrame(among: [first, second], appFrame: app) == nil)
+        }
+
+        @Test(arguments: [
+            CGRect.zero, CGRect(x: 200, y: 500, width: 0, height: 0), CGRect(x: 200, y: 500, width: 90, height: 0),
+        ])
+        func emptyKeyFramesAreNotTappable(frame: CGRect) {
+            #expect(singleTappableFrame(among: [frame], appFrame: app) == nil)
+            let key = CGRect(x: 340, y: 880, width: 90, height: 44)
+            #expect(singleTappableFrame(among: [frame, key], appFrame: app) == key)
         }
 
         @Test
