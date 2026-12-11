@@ -20,5 +20,5 @@ They do not record an XCTest assertion when the budget is exhausted.
 
 ### Revealing descendants with drags
 
-- ``scrollVerticallyUntilHittable(_:maxAttempts:in:)``
+- ``scrollVerticallyUntilHittable(_:maxAttempts:revealingAbove:in:)``
 - ``scrollHorizontallyUntilHittable(_:maxAttempts:direction:in:)``
