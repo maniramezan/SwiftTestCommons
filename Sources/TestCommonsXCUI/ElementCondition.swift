@@ -3,6 +3,7 @@
     import XCTest
 
     enum ElementCondition {
+        case exists
         case enabled
         case hittable
         case selected
@@ -25,6 +26,8 @@
                 NSPredicate(format: "exists == true AND isSelected == true")
             case .focused:
                 NSPredicate(format: "exists == true AND hasFocus == true")
+            case .exists:
+                NSPredicate(format: "exists == true")
             case .absent:
                 NSPredicate(format: "exists == false")
             case .label(let value):
@@ -45,6 +48,7 @@
 
         var description: String {
             switch self {
+            case .exists: "exist"
             case .enabled: "exist and become enabled"
             case .hittable: "exist and become hittable"
             case .selected: "exist and become selected"

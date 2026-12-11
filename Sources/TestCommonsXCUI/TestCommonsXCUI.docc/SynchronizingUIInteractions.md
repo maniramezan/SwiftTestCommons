@@ -31,6 +31,11 @@ func submitWhenReady(in app: XCUIApplication) {
 Both string comparisons are case-sensitive and require existence within the same
 timeout budget. They observe `value`, not `label`.
 
+The element waits, ``waitForCount(_:of:timeout:named:file:line:)`` and the keyboard waits look
+every quarter second until the condition holds or the timeout passes. A look that starts before
+the deadline decides the result even when the query is slow to answer, so a loaded simulator
+does not turn a condition that already holds into a timeout.
+
 Each wait records an XCTest failure on timeout and returns a discardable `Bool`.
 Use the returned flag to stop an interaction that requires a successful wait.
 Ignoring it still reports the assertion failure but allows subsequent code to run.
@@ -181,3 +186,30 @@ selection. ``waitForFocus(_:timeout:named:file:line:)`` waits for keyboard or re
 such as on macOS and tvOS. ``waitForCount(_:of:timeout:named:file:line:)`` waits for a query
 to match an exact number of elements, for example after inserting a row, and reports the
 count it found.
+
+### Dismiss the software keyboard
+
+A keyboard element can stay in the accessibility tree after the keyboard hides, so waiting for
+it to disappear times out. ``isKeyboardShown(in:)`` and
+``dismissKeyboard(in:by:timeout:file:line:)`` judge the keyboard by whether its frame overlaps
+the app. Wait for the keyboard with ``waitForKeyboard(in:timeout:file:line:)`` after focusing a
+field, since one still sliding in reads as off screen. Choose a ``KeyboardDismissal`` for the
+screen: the return key submits the field, an iPhone keyboard has no hide key, and tapping an
+app's own Done button changes nothing else.
+
+```swift
+import XCTest
+import TestCommonsXCUI
+
+@MainActor
+func search(_ text: String, in app: XCUIApplication) -> Bool {
+    let field = app.searchFields["query"]
+    field.tap()
+    guard waitForKeyboard(in: app, timeout: 10) else { return false }
+    field.typeText(text)
+    return dismissKeyboard(in: app, by: .returnKey(), timeout: 10)
+}
+```
+
+These helpers are available on iOS, Mac Catalyst and visionOS. On visionOS they build, but no
+test in this package runs them there.

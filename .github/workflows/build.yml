@@ -78,7 +78,7 @@ jobs:
   xcode:
     name: Apple platforms, iOS tests, and XCUI tests
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7.0.1
 
@@ -118,6 +118,14 @@ jobs:
             -parallel-testing-enabled YES -parallel-testing-worker-count 2 \
             -derivedDataPath "$DERIVED_DATA" \
             -resultBundlePath UITestHost.xcresult
+
+      # A skipped fixture test proves nothing about the helper it covers, so a skip fails the build.
+      - name: No skipped XCUI tests
+        if: ${{ !cancelled() }}
+        run: |
+          skipped=$(xcrun xcresulttool get test-results summary --path UITestHost.xcresult | jq '.skippedTests')
+          echo "Skipped XCUI tests: $skipped"
+          test "$skipped" -eq 0
 
       - name: Build for Mac Catalyst
         if: ${{ !cancelled() }}

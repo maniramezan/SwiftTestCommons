@@ -57,10 +57,4 @@
         }
         return value.unicodeScalars.count
     }
-
-    func remainingTimeout(_ timeout: TimeInterval, elapsed: Duration) -> TimeInterval {
-        let components = elapsed.components
-        let seconds = Double(components.seconds) + Double(components.attoseconds) / 1e18
-        return max(0, timeout - seconds)
-    }
 #endif

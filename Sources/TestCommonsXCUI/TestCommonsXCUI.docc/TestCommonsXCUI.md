@@ -8,7 +8,8 @@ Link this product into XCTest UI targets. Use the core `TestCommons` product for
 geometry, recorders, and isolated storage in other targets, including shipping tools.
 This product supports iOS and Mac Catalyst 18, macOS 15, and visionOS 2 or later with Swift 6
 language mode. On tvOS 18, waits, assertions, and launch configuration are available; gesture
-helpers are not, because tvOS UI tests navigate with the remote.
+helpers are not, because tvOS UI tests navigate with the remote. The software keyboard helpers
+are available on iOS, Mac Catalyst, and visionOS only.
 
 Wait and scroll helpers run on the main actor. They accept caller-controlled timeout
 or swipe budgets. Assertion helpers forward the caller's source location by default.
@@ -64,7 +65,7 @@ Keep application launch configuration and accessibility identifiers in your own 
 - ``attachDiagnostics(of:to:named:lifetime:)``
 - ``uniqueHittableElement(in:file:line:)``
 - ``replaceText(in:with:caretOffset:timeout:named:file:line:)``
-- ``dismissKeyboard(in:usingReturnKey:timeout:returnKeyIdentifiers:hideKeyboardLabels:file:line:)``
+- ``waitForKeyboard(in:timeout:file:line:)``
+- ``dismissKeyboard(in:by:timeout:file:line:)``
 - ``isKeyboardShown(in:)``
-- ``defaultReturnKeyIdentifiers``
-- ``defaultHideKeyboardLabels``
+- ``KeyboardDismissal``
