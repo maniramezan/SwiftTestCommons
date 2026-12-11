@@ -14,11 +14,15 @@
     ///
     /// A keyboard element can stay in the accessibility tree after the keyboard hides, so its
     /// existence says nothing. Only a keyboard whose frame overlaps the app's frame counts.
+    /// Each keyboard is read through a snapshot, so one that leaves the tree while it is being
+    /// read counts as hidden instead of failing the test.
     /// - Parameter app: The application to inspect.
     /// - Returns: Whether any keyboard's frame overlaps the app's frame.
     @MainActor
     public func isKeyboardShown(in app: XCUIApplication) -> Bool {
-        let frames = app.keyboards.allElementsBoundByIndex.map(\.frame)
+        let frames = app.keyboards.allElementsBoundByIndex.compactMap { keyboard in
+            try? keyboard.snapshot().frame
+        }
         return keyboardIsOnScreen(keyboardFrames: frames, screen: app.frame)
     }
 
