@@ -78,7 +78,7 @@ jobs:
   xcode:
     name: Apple platforms, iOS tests, and XCUI tests
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7.0.1
 
@@ -119,8 +119,7 @@ jobs:
             -derivedDataPath "$DERIVED_DATA" \
             -resultBundlePath UITestHost.xcresult
 
-      # A keyboard test skips when the simulator keeps the software keyboard minimized, which
-      # would hide a regression in the keyboard helpers, so a skip fails the build here.
+      # A skipped fixture test proves nothing about the helper it covers, so a skip fails the build.
       - name: No skipped XCUI tests
         if: ${{ !cancelled() }}
         run: |

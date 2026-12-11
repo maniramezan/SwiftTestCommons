@@ -6,21 +6,25 @@
 
     struct PollingTests {
         /// A clock the test advances by hand, read through `now`.
-        private final class ManualClock {
+        private final class SteppedClock {
             private let start = ContinuousClock.now
             var elapsed: Duration = .zero
             var now: ContinuousClock.Instant { start.advanced(by: elapsed) }
+
+            func advance(by seconds: TimeInterval) {
+                elapsed += .milliseconds(Int((seconds * 1000).rounded()))
+            }
         }
 
         @Test
         func aLookThatStartsBeforeTheDeadlineDecidesEvenWhenItEndsAfter() {
-            let clock = ManualClock()
+            let clock = SteppedClock()
             var looks = 0
-            let met = poll(timeout: 5, clock: { clock.now }, pause: { _ in clock.elapsed += .seconds(1) }) {
+            let met = poll(timeout: 5, clock: { clock.now }, pause: { clock.advance(by: $0) }) {
                 looks += 1
                 if looks == 2 {
                     // The second look stalls past the deadline, then finds the condition met.
-                    clock.elapsed += .seconds(10)
+                    clock.advance(by: 10)
                     return true
                 }
                 return false
@@ -31,9 +35,9 @@
 
         @Test
         func timesOutWhenNoLookSucceedsBeforeTheDeadline() {
-            let clock = ManualClock()
+            let clock = SteppedClock()
             var looks = 0
-            let met = poll(timeout: 2, clock: { clock.now }, pause: { _ in clock.elapsed += .seconds(1) }) {
+            let met = poll(timeout: 2, interval: 1, clock: { clock.now }, pause: { clock.advance(by: $0) }) {
                 looks += 1
                 return false
             }
@@ -63,17 +67,40 @@
         }
 
         @Test
-        func pausesForTheRequestedInterval() {
-            let clock = ManualClock()
-            var intervals: [TimeInterval] = []
+        func theLastPauseEndsAtTheDeadline() {
+            let clock = SteppedClock()
+            var pauses: [TimeInterval] = []
+            var looks = 0
             _ = poll(
-                timeout: 1, interval: 0.25, clock: { clock.now },
+                timeout: 1, interval: 0.4, clock: { clock.now },
                 pause: { interval in
-                    intervals.append(interval)
-                    clock.elapsed += .milliseconds(250)
+                    pauses.append(interval)
+                    clock.advance(by: interval)
+                }
+            ) {
+                looks += 1
+                return false
+            }
+            #expect(pauses.count == 3)
+            #expect(abs(pauses[0] - 0.4) < 0.001)
+            #expect(abs(pauses[1] - 0.4) < 0.001)
+            #expect(abs(pauses[2] - 0.2) < 0.001)
+            #expect(looks == 4)
+        }
+
+        @Test
+        func pausesDefaultToAQuarterSecond() {
+            let clock = SteppedClock()
+            var pauses: [TimeInterval] = []
+            _ = poll(
+                timeout: 0.5, clock: { clock.now },
+                pause: { interval in
+                    pauses.append(interval)
+                    clock.advance(by: interval)
                 }
             ) { false }
-            #expect(intervals == [0.25, 0.25, 0.25, 0.25])
+            #expect(pauses.count == 2)
+            #expect(pauses.allSatisfy { abs($0 - 0.25) < 0.001 })
         }
     }
 #endif

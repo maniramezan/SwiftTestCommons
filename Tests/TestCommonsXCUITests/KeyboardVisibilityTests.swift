@@ -4,7 +4,7 @@
 
     @testable import TestCommonsXCUI
 
-    struct KeyboardDismissalTests {
+    struct KeyboardVisibilityTests {
         private let app = CGRect(x: 0, y: 0, width: 440, height: 956)
 
         @Test
@@ -64,6 +64,41 @@
         func anUnusableAppFrameIsUnknown(appFrame: CGRect) {
             let keyboard = CGRect(x: 0, y: 620, width: 440, height: 336)
             #expect(keyboardVisibility(of: [keyboard], appFrame: appFrame) == .unknown)
+        }
+        @Test
+        func theOneKeyCenteredInTheAppIsTappable() {
+            let key = CGRect(x: 340, y: 880, width: 90, height: 44)
+            let below = CGRect(x: 340, y: 1200, width: 90, height: 44)
+            #expect(singleTappableFrame(among: [key, below], appFrame: app) == key)
+        }
+
+        @Test
+        func aKeyWhoseCenterIsOffScreenIsNotTappable() {
+            let partly = CGRect(x: 340, y: 940, width: 90, height: 44)
+            #expect(singleTappableFrame(among: [partly], appFrame: app) == nil)
+        }
+
+        @Test
+        func noneOrSeveralTappableKeysGiveNothing() {
+            let first = CGRect(x: 10, y: 880, width: 90, height: 44)
+            let second = CGRect(x: 340, y: 880, width: 90, height: 44)
+            #expect(singleTappableFrame(among: [], appFrame: app) == nil)
+            #expect(singleTappableFrame(among: [first, second], appFrame: app) == nil)
+        }
+
+        @Test
+        func keysWithoutGeometryOrAnUnusableAppAreNotTappable() {
+            let key = CGRect(x: 340, y: 880, width: 90, height: 44)
+            #expect(singleTappableFrame(among: [.null, .infinite], appFrame: app) == nil)
+            #expect(singleTappableFrame(among: [key], appFrame: .null) == nil)
+        }
+
+        @Test
+        func theTapOffsetIsTheCenterFromTheAppsCorner() {
+            let key = CGRect(x: 340, y: 880, width: 90, height: 44)
+            #expect(tapOffset(of: key, in: app) == CGVector(dx: 385, dy: 902))
+            let shifted = CGRect(x: 20, y: 40, width: 440, height: 956)
+            #expect(tapOffset(of: key, in: shifted) == CGVector(dx: 365, dy: 862))
         }
     }
 #endif

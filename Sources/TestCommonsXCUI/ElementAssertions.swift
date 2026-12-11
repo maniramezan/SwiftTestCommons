@@ -26,16 +26,9 @@
         answering prompts: [SystemPrompt] = [], lookFirst: Bool = false,
         named name: String = "Element", file: StaticString = #filePath, line: UInt = #line
     ) -> Bool {
-        let succeeded =
-            prompts.isEmpty
-            ? element.waitForExistence(timeout: timeout)
-            : waitAnsweringSystemPrompts(prompts, timeout: timeout, lookFirst: lookFirst) {
-                element.waitForExistence(timeout: $0)
-            }
-        XCTAssertTrue(
-            succeeded, "\(name) did not exist before the timeout.\n\(element.debugDescription)",
-            file: file, line: line)
-        return succeeded
+        waitForElement(
+            element, condition: .exists, timeout: timeout, answering: prompts, lookFirst: lookFirst,
+            name: name, file: file, line: line)
     }
 
     /// Waits for existence and readiness together, using one timeout budget.
@@ -159,17 +152,9 @@
         answering prompts: [SystemPrompt] = [], lookFirst: Bool = false,
         named name: String = "Element", file: StaticString = #filePath, line: UInt = #line
     ) -> Bool {
-        let succeeded =
-            prompts.isEmpty
-            ? element.waitForNonExistence(timeout: timeout)
-            : waitAnsweringSystemPrompts(prompts, timeout: timeout, lookFirst: lookFirst) {
-                element.waitForNonExistence(timeout: $0)
-            }
-        XCTAssertTrue(
-            succeeded,
-            "\(name) did not \(ElementCondition.absent.description) before the timeout.\n\(element.debugDescription)",
-            file: file, line: line)
-        return succeeded
+        waitForElement(
+            element, condition: .absent, timeout: timeout, answering: prompts, lookFirst: lookFirst,
+            name: name, file: file, line: line)
     }
 
     /// Waits for an element to exist and become selected, reporting failure at the caller.
@@ -281,33 +266,29 @@
         answering prompts: [SystemPrompt] = [], lookFirst: Bool = false,
         name: String, file: StaticString, line: UInt
     ) -> Bool {
-        var result: XCTWaiter.Result = .timedOut
         let succeeded =
             prompts.isEmpty
-            ? elementWait(element, condition: condition, timeout: timeout, result: &result)
+            ? elementWait(element, condition: condition, timeout: timeout)
             : waitAnsweringSystemPrompts(prompts, timeout: timeout, lookFirst: lookFirst) {
-                elementWait(element, condition: condition, timeout: $0, result: &result)
+                elementWait(element, condition: condition, timeout: $0)
             }
         XCTAssertTrue(
             succeeded,
-            "\(name) did not \(condition.description) before the timeout (\(result)).\n\(element.debugDescription)",
+            "\(name) did not \(condition.description) before the timeout.\n\(element.debugDescription)",
             file: file, line: line)
         return succeeded
     }
 
-    /// Waits for `condition` on `element` without asserting, recording the verdict in `result`.
+    /// Waits for `condition` on `element` without asserting.
     ///
     /// Polls instead of waiting on an `XCTNSPredicateExpectation`: the expectation can make its
     /// first look late and lets a look that ends after the deadline count as a timeout, so a
     /// condition that already holds is reported as unmet on a loaded simulator.
     @MainActor
     func elementWait(
-        _ element: XCUIElement, condition: ElementCondition, timeout: TimeInterval,
-        result: inout XCTWaiter.Result
+        _ element: XCUIElement, condition: ElementCondition, timeout: TimeInterval
     ) -> Bool {
         let predicate = condition.predicate
-        let met = poll(timeout: timeout) { predicate.evaluate(with: element) }
-        result = met ? .completed : .timedOut
-        return met
+        return poll(timeout: timeout) { predicate.evaluate(with: element) }
     }
 #endif
