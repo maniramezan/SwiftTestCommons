@@ -119,6 +119,15 @@ jobs:
             -derivedDataPath "$DERIVED_DATA" \
             -resultBundlePath UITestHost.xcresult
 
+      # A keyboard test skips when the simulator keeps the software keyboard minimized, which
+      # would hide a regression in the keyboard helpers, so a skip fails the build here.
+      - name: No skipped XCUI tests
+        if: ${{ !cancelled() }}
+        run: |
+          skipped=$(xcrun xcresulttool get test-results summary --path UITestHost.xcresult | jq '.skippedTests')
+          echo "Skipped XCUI tests: $skipped"
+          test "$skipped" -eq 0
+
       - name: Build for Mac Catalyst
         if: ${{ !cancelled() }}
         run: |

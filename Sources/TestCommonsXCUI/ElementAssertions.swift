@@ -230,13 +230,10 @@
     ) -> Bool {
         precondition(count >= 0)
         let predicate = ElementCondition.queryCount(count)
-        if predicate.evaluate(with: query) { return true }
-        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: query)
-        let result = XCTWaiter.wait(for: [expectation], timeout: timeout)
-        let succeeded = result == .completed
+        let succeeded = poll(timeout: timeout) { predicate.evaluate(with: query) }
         XCTAssertTrue(
             succeeded,
-            "\(name) did not match \(count) elements before the timeout (\(result)); found \(query.count).\n\(query.debugDescription)",
+            "\(name) did not match \(count) elements before the timeout; found \(query.count).\n\(query.debugDescription)",
             file: file, line: line)
         return succeeded
     }
@@ -298,20 +295,19 @@
         return succeeded
     }
 
-    /// Waits for `condition` on `element` without asserting, recording XCTest's verdict in `result`.
+    /// Waits for `condition` on `element` without asserting, recording the verdict in `result`.
+    ///
+    /// Polls instead of waiting on an `XCTNSPredicateExpectation`: the expectation can make its
+    /// first look late and lets a look that ends after the deadline count as a timeout, so a
+    /// condition that already holds is reported as unmet on a loaded simulator.
     @MainActor
     func elementWait(
         _ element: XCUIElement, condition: ElementCondition, timeout: TimeInterval,
         result: inout XCTWaiter.Result
     ) -> Bool {
         let predicate = condition.predicate
-        if predicate.evaluate(with: element) {
-            result = .completed
-            return true
-        }
-        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
-        expectation.expectationDescription = "Element to \(condition.description)"
-        result = XCTWaiter.wait(for: [expectation], timeout: timeout)
-        return result == .completed
+        let met = poll(timeout: timeout) { predicate.evaluate(with: element) }
+        result = met ? .completed : .timedOut
+        return met
     }
 #endif
