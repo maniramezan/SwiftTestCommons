@@ -213,3 +213,22 @@ func search(_ text: String, in app: XCUIApplication) -> Bool {
 
 These helpers are available on iOS, Mac Catalyst and visionOS. On visionOS they build, but no
 test in this package runs them there.
+
+### Count selected elements
+
+``waitForSelectedCount(_:expected:named:timeout:file:line:)`` first waits for a candidate query
+to match at least one element, then for exactly the expected number of them to be selected.
+An empty candidate query fails even when zero selected elements are expected, so the check
+cannot pass on a screen that has not loaded. Elements are counted as reported, with no merging
+or de-duplication, so scope the query to the selectable items.
+
+```swift
+import XCTest
+import TestCommonsXCUI
+
+@MainActor
+func assertNothingSelected(in app: XCUIApplication) {
+    let items = app.otherElements["items.list"].descendants(matching: .any)
+    waitForSelectedCount(items, expected: 0, named: "items", timeout: 5)
+}
+```
