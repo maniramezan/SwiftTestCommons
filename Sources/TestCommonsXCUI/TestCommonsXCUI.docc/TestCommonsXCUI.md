@@ -31,6 +31,7 @@ Keep application launch configuration and accessibility identifiers in your own 
 - ``waitForSelection(_:timeout:named:file:line:)``
 - ``waitForFocus(_:timeout:named:file:line:)``
 - ``waitForCount(_:of:timeout:named:file:line:)``
+- ``waitForSelectedCount(_:expected:named:timeout:file:line:)``
 
 ### Interaction readiness
 
