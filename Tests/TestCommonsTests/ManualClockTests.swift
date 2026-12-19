@@ -1,8 +1,7 @@
 import Dispatch
 import Foundation
 import Testing
-
-@testable import TestCommons
+import TestCommons
 
 struct ManualClockTests {
     @Test func pastAndPresentDeadlinesReturnImmediately() async throws {
@@ -121,6 +120,65 @@ struct ManualClockTests {
         }
         try await poller.value
         #expect(ticks.get() == 3)
+    }
+
+    @Test func theNextDeadlineIsTheEarliestSleeper() async throws {
+        let clock = ManualClock()
+        #expect(clock.nextDeadline == nil)
+        #expect(clock.advanceToNextSleeper() == nil)
+        #expect(clock.now.offset == .zero)
+        let short = Task { try await clock.sleep(for: .seconds(2)) }
+        let long = Task { try await clock.sleep(for: .seconds(7)) }
+        try await clock.waitForSleepers(2)
+        #expect(clock.nextDeadline == ManualClock.Instant(offset: .seconds(2)))
+        #expect(clock.advanceToNextSleeper() == .seconds(2))
+        try await short.value
+        #expect(clock.sleeperCount == 1)
+        #expect(clock.nextDeadline?.offset == .seconds(7))
+        #expect(clock.advanceToNextSleeper() == .seconds(5))
+        try await long.value
+        #expect(clock.now.offset == .seconds(7))
+        #expect(clock.nextDeadline == nil)
+    }
+
+    @Test func advancingToTheNextSleeperWalksABackoffLoop() async throws {
+        let clock = ManualClock()
+        let retrying = Task {
+            var delay = Duration.seconds(1)
+            for _ in 0..<4 {
+                try await clock.sleep(for: delay)
+                delay *= 2
+            }
+        }
+        var slept: [Duration] = []
+        for _ in 0..<4 {
+            try await clock.waitForSleepers(1)
+            slept.append(try #require(clock.advanceToNextSleeper()))
+        }
+        try await retrying.value
+        #expect(slept == [1, 2, 4, 8].map(Duration.seconds))
+        #expect(clock.now.offset == .seconds(15))
+    }
+
+    @Test func sleepersDueTogetherResumeTogether() async throws {
+        let clock = ManualClock()
+        let sleepers = (0..<3).map { _ in Task { try await clock.sleep(for: .seconds(1)) } }
+        try await clock.waitForSleepers(3)
+        #expect(clock.advanceToNextSleeper() == .seconds(1))
+        for sleeper in sleepers { try await sleeper.value }
+        #expect(clock.sleeperCount == 0)
+    }
+
+    @Test func dateProvidersFollowManualTime() {
+        let clock = ManualClock()
+        let start = Date(timeIntervalSince1970: 86_400)
+        let now = clock.dateProvider(startingAt: start)
+        #expect(now() == start)
+        clock.advance(by: .seconds(90))
+        #expect(now() == start.addingTimeInterval(90))
+        clock.advance(to: ManualClock.Instant(offset: .milliseconds(90_500)))
+        #expect(now() == start.addingTimeInterval(90.5))
+        #expect(ManualClock.Instant(offset: .seconds(-30)).date(startingAt: start) == start.addingTimeInterval(-30))
     }
 
     @Test func instantsMeasureManualTime() {

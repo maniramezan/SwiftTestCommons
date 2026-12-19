@@ -1,4 +1,3 @@
-import Foundation
 import Synchronization
 
 /// A one-shot signal that resumes every waiter when opened.
@@ -6,20 +5,38 @@ import Synchronization
 /// Cancellation removes only the cancelled waiter. Opening is repeatable, and
 /// future waits return immediately. No task is created to deliver cancellation.
 ///
+/// Hold work at a known point by awaiting the gate in the code under test or a fake it
+/// calls, wait for it to arrive with ``waitForWaiters(_:timeout:)``, assert the in-between
+/// state, then call ``open()``.
+///
+/// Available on every platform the package supports, including Linux.
+///
 /// ## Topics
+///
+/// ### Creating a gate
 /// - ``init()``
+///
+/// ### Waiting and opening
 /// - ``wait()``
 /// - ``open()``
+/// - ``isOpen``
+///
+/// ### Observing waiters
 /// - ``waiterCount``
+/// - ``waitForWaiters(_:timeout:)``
 public final class AsyncGate: Sendable {
     private struct State {
         var isOpen = false
-        var waiters: [UUID: CheckedContinuation<Void, any Error>] = [:]
+        var waiters = WaiterRegistry<Void>()
     }
     private let state = Mutex(State())
+    private let changes = ChangeSignal()
 
     /// Creates a closed gate.
     public init() {}
+
+    /// Whether ``open()`` has been called.
+    public var isOpen: Bool { state.withLock { $0.isOpen } }
 
     /// The number of suspended callers, useful for establishing test interleavings.
     public var waiterCount: Int { state.withLock { $0.waiters.count } }
@@ -27,25 +44,21 @@ public final class AsyncGate: Sendable {
     /// Suspends until opened, or throws when the calling task is cancelled.
     /// - Throws: `CancellationError` if cancellation wins registration or delivery.
     public func wait() async throws {
-        let id = UUID()
-        try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { continuation in
-                let outcome: Int = state.withLock { state in
-                    if Task.isCancelled { return 1 }
-                    if state.isOpen { return 2 }
-                    state.waiters[id] = continuation
-                    return 0
-                }
-                if outcome == 1 {
-                    continuation.resume(throwing: CancellationError())
-                }
-                if outcome == 2 {
-                    continuation.resume()
-                }
+        try await WaiterRegistry<Void>.suspend { id, continuation in
+            let admission = state.withLock { state in
+                let isOpen = state.isOpen
+                return state.waiters.admit(id, tag: (), continuation: continuation, isSatisfied: isOpen)
             }
-        } onCancel: {
-            let waiter = state.withLock { $0.waiters.removeValue(forKey: id) }
-            waiter?.resume(throwing: CancellationError())
+            if admission == .suspended {
+                changes.notify()
+            }
+            return admission
+        } remove: { id in
+            let waiter = self.state.withLock { $0.waiters.remove(id) }
+            if waiter != nil {
+                self.changes.notify()
+            }
+            return waiter
         }
         try Task.checkCancellation()
     }
@@ -54,10 +67,26 @@ public final class AsyncGate: Sendable {
     public func open() {
         let waiters = state.withLock { state in
             state.isOpen = true
-            let waiters = Array(state.waiters.values)
-            state.waiters.removeAll()
-            return waiters
+            return state.waiters.removeAll()
         }
-        for waiter in waiters { waiter.resume() }
+        if !waiters.isEmpty {
+            changes.notify()
+        }
+        for waiter in waiters { waiter.continuation.resume() }
+    }
+
+    /// Waits in real time until at least `count` callers are suspended in ``wait()``.
+    ///
+    /// Wakes when a caller suspends rather than polling. Callers that arrive after the gate
+    /// is opened never suspend, so wait before opening.
+    /// - Parameters:
+    ///   - count: The nonnegative number of waiters to wait for.
+    ///   - timeout: The real-time observation budget.
+    /// - Throws: ``ObservationTimeout`` with the last waiter count, or cancellation.
+    /// - Precondition: `count` and `timeout` are not negative.
+    public func waitForWaiters(_ count: Int, timeout: Duration = .seconds(2)) async throws {
+        precondition(count >= 0, "A waiter count cannot be negative")
+        _ = try await changes.observe(
+            timeout: timeout, operation: { self.waiterCount }, matching: { $0 >= count })
     }
 }
