@@ -1,4 +1,4 @@
-#if HOSTING_APPKIT || HOSTING_UIKIT
+#if HOSTING
     import SwiftUI
 
     /// Platform appearance overrides applied to a ``HostedView``'s window hierarchy.

@@ -1,4 +1,4 @@
-#if HOSTING_APPKIT || HOSTING_UIKIT
+#if HOSTING
     import Foundation
     import SwiftUI
     #if HOSTING_APPKIT
@@ -12,9 +12,10 @@
     /// Call `close()` when finished, or use ``withHostedView(_:size:visible:scale:appearance:_:)``
     /// to close automatically. Tests pumping the main run loop should be serialized.
     ///
-    /// On iOS, SwiftUI builds a hosted hierarchy only in a test target with a host
-    /// application. In a hostless package test bundle, renders return nil; use
-    /// ``ViewRendering/pngData(rendering:size:scale:)`` there instead.
+    /// On UIKit platforms, SwiftUI builds a hosted hierarchy only in a test target with a host
+    /// application. In a hostless package test bundle, renders throw
+    /// ``RenderingError/notDrawn``; use ``ViewRendering/renderedFrame(rendering:size:scale:)``
+    /// there instead.
     ///
     /// ## Topics
     ///
@@ -28,6 +29,7 @@
     /// - ``close()``
     ///
     /// ### Rendering
+    /// - ``render()``
     /// - ``renderPNG()``
     /// - ``waitForStableRender(timeout:minimumFrames:requiredStableFrames:pollInterval:)``
     /// - ``rendersDifferently(from:)``
@@ -98,20 +100,22 @@
         /// they do in an app.
         /// - Parameters:
         ///   - content: The view to render, including any required environment values.
-        ///   - width: A finite, positive width in points.
+        ///   - width: The width in points.
         ///   - visible: Whether to show the window; lazy content may require visibility.
-        ///   - scale: The finite, positive pixels-per-point factor for renders, or nil for
-        ///     the display's scale.
+        ///   - scale: The pixels-per-point factor for renders, or nil for the display's scale.
         ///   - appearance: Platform appearance overrides applied while measuring and rendering.
-        /// - Returns: nil when the content reports no finite, positive height at that width,
-        ///   such as in a hostless iOS test bundle.
-        public convenience init?(
+        /// - Throws: ``RenderingError/invalidSize(_:)`` when the content reports no finite,
+        ///   positive height at that width, as it does in a UIKit test bundle without a host
+        ///   application.
+        /// - Precondition: `width` is finite and positive, and `scale` is nil or finite and positive.
+        public convenience init(
             _ content: Content, fittingWidth width: CGFloat, visible: Bool = true, scale: CGFloat? = nil,
             appearance: HostedAppearance = HostedAppearance()
-        ) {
+        ) throws(RenderingError) {
             precondition(width.isFinite && width > 0)
-            guard let height = Self.fittingHeight(of: content, width: width, appearance: appearance) else {
-                return nil
+            let height = Self.fittingHeight(of: content, width: width, appearance: appearance)
+            guard height.isFinite && height > 0 else {
+                throw .invalidSize(CGSize(width: width, height: height))
             }
             self.init(
                 content, size: CGSize(width: width, height: height), visible: visible, scale: scale,
@@ -140,7 +144,8 @@
             return try body(hosted)
         }
 
-        /// Detaches the hosted hierarchy. Repeat calls are harmless; further renders return nil.
+        /// Detaches the hosted hierarchy. Repeat calls are harmless; further renders throw
+        /// ``RenderingError/closed``.
         public func close() {
             guard !closed else { return }
             closed = true
@@ -153,22 +158,40 @@
             #endif
         }
 
-        /// Performs layout and captures the current rendered frame at the configured scale.
-        /// - Returns: PNG bytes, or nil when closed or rendering is unavailable.
-        public func renderPNG() -> Data? {
-            guard !closed else { return nil }
+        /// Performs layout and captures the current frame at the configured scale.
+        /// - Returns: The rendered pixels.
+        /// - Throws: ``RenderingError/closed`` after ``close()``, or the errors of
+        ///   ``ViewRendering/renderedFrame(of:scale:)``, such as ``RenderingError/notDrawn`` in a
+        ///   UIKit test bundle without a host application.
+        public func render() throws(RenderingError) -> RenderedFrame {
+            guard !closed else {
+                throw .closed
+            }
             layoutWindow()
-            return ViewRendering.pngData(of: renderedView, scale: scale)
+            return try ViewRendering.renderedFrame(of: renderedView, scale: scale)
         }
 
-        /// Compares this render with an explicit caller-owned blank or reference frame.
+        /// Performs layout, captures the current frame, and encodes it as a PNG.
         ///
-        /// Compares encoded bytes exactly. Use ``RenderComparison`` for a pixel tolerance.
-        /// - Parameter reference: A comparable PNG produced by the same rendering setup.
-        /// - Returns: Whether rendering succeeded and the frame differs from the reference.
-        public func rendersDifferently(from reference: Data) -> Bool {
-            guard let frame = renderPNG() else {
-                return false
+        /// Prefer ``render()`` when the result is only compared: encoding costs more than the capture.
+        /// - Returns: PNG bytes.
+        /// - Throws: The errors of ``render()``, or ``RenderingError/encodingFailed``.
+        public func renderPNG() throws(RenderingError) -> Data {
+            try render().pngData()
+        }
+
+        /// Whether the current render differs from a caller-owned blank or reference frame.
+        ///
+        /// Compares pixels exactly. Use ``RenderComparison`` for a pixel tolerance.
+        /// - Parameter reference: A frame produced by the same rendering setup.
+        /// - Returns: Whether any pixel differs from the reference.
+        /// - Throws: The errors of ``render()``, or ``RenderingError/sizeMismatch(first:second:)``
+        ///   when the reference has another pixel size, so a failed or mismatched render can
+        ///   never pass for a difference.
+        public func rendersDifferently(from reference: RenderedFrame) throws(RenderingError) -> Bool {
+            let frame = try render()
+            guard frame.pixelSize == reference.pixelSize else {
+                throw .sizeMismatch(first: frame.pixelSize, second: reference.pixelSize)
             }
             return frame != reference
         }
@@ -192,11 +215,7 @@
             return observeStableFrames(
                 timeout: timeout, minimumFrames: minimumFrames,
                 requiredStableFrames: requiredStableFrames, pollInterval: pollInterval,
-                render: {
-                    guard !closed else { return nil }
-                    layoutWindow()
-                    return ViewRendering.pixels(of: renderedView, scale: scale)
-                })
+                render: { try? render() })
         }
 
         private var renderedView: RenderableView {
@@ -225,11 +244,10 @@
 
             private static func fittingHeight(
                 of content: Content, width: CGFloat, appearance: HostedAppearance
-            ) -> CGFloat? {
+            ) -> CGFloat {
                 let measuring = NSHostingController(rootView: content)
                 apply(appearance, to: measuring.view)
-                let height = measuring.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height
-                return height.isFinite && height > 0 ? height : nil
+                return measuring.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height
             }
         #else
             private static func apply(_ appearance: HostedAppearance, to controller: UIViewController) {
@@ -247,11 +265,10 @@
 
             private static func fittingHeight(
                 of content: Content, width: CGFloat, appearance: HostedAppearance
-            ) -> CGFloat? {
+            ) -> CGFloat {
                 let measuring = UIHostingController(rootView: content)
                 apply(appearance, to: measuring)
-                let height = measuring.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height
-                return height.isFinite && height > 0 ? height : nil
+                return measuring.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height
             }
         #endif
     }

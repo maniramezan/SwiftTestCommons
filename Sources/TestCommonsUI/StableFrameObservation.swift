@@ -1,17 +1,17 @@
-#if HOSTING_APPKIT || HOSTING_UIKIT
+#if HOSTING
     import Foundation
 
     @MainActor
     func observeStableFrames(
         timeout: Duration, minimumFrames: Int, requiredStableFrames: Int,
-        pollInterval: Duration, render: () -> Data?
+        pollInterval: Duration, render: () -> RenderedFrame?
     ) -> Bool {
         precondition(timeout >= .zero && pollInterval > .zero)
         precondition(minimumFrames > 0 && requiredStableFrames > 0)
         let clock = ContinuousClock()
         let deadline = clock.now.advanced(by: timeout)
         let interval = timeInterval(pollInterval)
-        var previous: Data?
+        var previous: RenderedFrame?
         var stable = 0
         var sampled = 0
         while clock.now < deadline {

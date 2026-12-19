@@ -1,8 +1,6 @@
 #if canImport(SwiftUI)
     import Foundation
-    import ImageIO
     import SwiftUI
-    import UniformTypeIdentifiers
     #if HOSTING_APPKIT
         import AppKit
     #elseif HOSTING_UIKIT
@@ -11,13 +9,19 @@
 
     /// Rendering operations for SwiftUI content and caller-owned platform views.
     ///
+    /// The offscreen renderers work in any test bundle on every Apple platform, including
+    /// watchOS. The platform-view operations need AppKit or UIKit, so they are unavailable on
+    /// watchOS, and on UIKit platforms they need a test target with a host application.
     /// Keep views attached to their owning window until observation finishes.
-    /// On iOS, platform-view capture needs a test target with a host application;
-    /// use ``pngData(rendering:size:scale:)`` in hostless package tests. On watchOS,
-    /// only the offscreen renderer is available.
     ///
     /// ## Topics
+    ///
+    /// ### Rendering SwiftUI content offscreen
+    /// - ``renderedFrame(rendering:size:scale:)``
     /// - ``pngData(rendering:size:scale:)``
+    ///
+    /// ### Rendering caller-owned platform views
+    /// - ``renderedFrame(of:scale:)``
     /// - ``pngData(of:scale:)``
     /// - ``waitForStableRender(_:scale:timeout:minimumFrames:requiredStableFrames:pollInterval:)``
     @MainActor
@@ -29,40 +33,110 @@
         /// use ``HostedView`` in a hosted test target for those.
         /// - Parameters:
         ///   - content: The view to render, including any required environment values.
-        ///   - size: A finite, positive frame size in points.
-        ///   - scale: The finite, positive pixels-per-point factor; defaults to 1 so the
-        ///     pixel size does not depend on the test device.
-        /// - Returns: PNG bytes, or nil when the content cannot be rendered.
-        public static func pngData<Content: View>(
+        ///   - size: The frame size in points.
+        ///   - scale: The pixels-per-point factor; defaults to 1 so the pixel size does not
+        ///     depend on the test device.
+        /// - Returns: The rendered pixels.
+        /// - Throws: ``RenderingError/captureFailed`` when SwiftUI produces no image.
+        /// - Precondition: `size` and `scale` are finite and positive.
+        public static func renderedFrame<Content: View>(
             rendering content: Content, size: CGSize, scale: CGFloat = 1
-        ) -> Data? {
+        ) throws(RenderingError) -> RenderedFrame {
             precondition(size.width.isFinite && size.height.isFinite && size.width > 0 && size.height > 0)
-            precondition(scale.isFinite && scale > 0)
-            let renderer = ImageRenderer(content: content.frame(width: size.width, height: size.height))
-            var image: CGImage?
-            // `ImageRenderer.cgImage` reuses an uncleared buffer, so transparent pixels can keep a
-            // previous render's content. Drawing into a new context starts from transparent pixels.
-            renderer.render(rasterizationScale: scale) { renderedSize, draw in
-                guard let context = transparentContext(size: renderedSize, scale: scale) else {
-                    return
-                }
-                context.scaleBy(x: scale, y: scale)
-                draw(context)
-                image = context.makeImage()
-            }
-            return image.flatMap(encodePNG)
+            return try offscreenFrame(content.frame(width: size.width, height: size.height), scale: scale)
         }
 
-        #if HOSTING_APPKIT || HOSTING_UIKIT
-            /// Lays out and renders a platform view using the platform's native capture API.
+        /// Renders SwiftUI content offscreen and encodes it as a PNG.
+        ///
+        /// Prefer ``renderedFrame(rendering:size:scale:)`` when the result is only compared.
+        /// - Parameters:
+        ///   - content: The view to render, including any required environment values.
+        ///   - size: The frame size in points.
+        ///   - scale: The pixels-per-point factor; defaults to 1 so the pixel size does not
+        ///     depend on the test device.
+        /// - Returns: PNG bytes.
+        /// - Throws: ``RenderingError/captureFailed`` when SwiftUI produces no image, or
+        ///   ``RenderingError/encodingFailed`` when it cannot be encoded.
+        /// - Precondition: `size` and `scale` are finite and positive.
+        public static func pngData<Content: View>(
+            rendering content: Content, size: CGSize, scale: CGFloat = 1
+        ) throws(RenderingError) -> Data {
+            try renderedFrame(rendering: content, size: size, scale: scale).pngData()
+        }
+
+        /// Renders a view at the size SwiftUI gives it for an unspecified proposal.
+        static func offscreenFrame<Content: View>(
+            _ content: Content, scale: CGFloat
+        ) throws(RenderingError) -> RenderedFrame {
+            precondition(scale.isFinite && scale > 0)
+            var storage: RenderedFrame?
+            var failure: RenderingError? = .captureFailed
+            // `ImageRenderer.cgImage` reuses an uncleared buffer, so transparent pixels can keep a
+            // previous render's content. Drawing into a zeroed buffer starts from transparent pixels.
+            ImageRenderer(content: content).render(rasterizationScale: scale) { size, draw in
+                guard let pixels = pixelSize(of: size, scale: scale) else {
+                    failure = .invalidSize(size)
+                    return
+                }
+                let drawn = RenderedFrame.fill(&storage, pixelWidth: pixels.width, pixelHeight: pixels.height) {
+                    let context = RenderedFrame.bitmapContext(
+                        $0, pixelWidth: pixels.width, pixelHeight: pixels.height)
+                    context?.scaleBy(x: scale, y: scale)
+                    context.map(draw)
+                    return context != nil
+                }
+                failure = drawn ? nil : .captureFailed
+            }
+            guard failure == nil, let storage else {
+                throw failure ?? .captureFailed
+            }
+            return storage
+        }
+
+        /// The whole pixels that cover a size in points, or nil when the size is empty or not finite.
+        static func pixelSize(of size: CGSize, scale: CGFloat) -> (width: Int, height: Int)? {
+            let width = (size.width * scale).rounded(.up)
+            let height = (size.height * scale).rounded(.up)
+            guard width.isFinite && height.isFinite && width >= 1 && height >= 1 else {
+                return nil
+            }
+            return (Int(width), Int(height))
+        }
+
+        #if HOSTING
+            /// Lays out and captures a platform view with the platform's native capture API.
             /// - Parameters:
-            ///   - view: An attached view whose frame defines the output size.
-            ///   - scale: The finite, positive pixels-per-point factor, or nil for the
-            ///     display's scale. Pass a fixed value to compare renders across devices.
-            /// - Returns: PNG bytes, or nil when the frame cannot be captured. On iOS this is
-            ///   nil when the view is not drawn, such as in a test bundle without a host app.
-            public static func pngData(of view: RenderableView, scale: CGFloat? = nil) -> Data? {
-                capture(view, scale: scale).flatMap(encodePNG)
+            ///   - view: An attached view whose bounds define the output size.
+            ///   - scale: The pixels-per-point factor, or nil for the display's scale. Pass a
+            ///     fixed value to compare renders across devices.
+            /// - Returns: The rendered pixels.
+            /// - Throws: ``RenderingError/invalidSize(_:)`` when the view's bounds are empty,
+            ///   ``RenderingError/notDrawn`` when the platform does not draw the hierarchy, such
+            ///   as in a UIKit test bundle without a host application, or
+            ///   ``RenderingError/captureFailed`` when no bitmap can be created.
+            /// - Precondition: `scale` is nil or finite and positive.
+            public static func renderedFrame(
+                of view: RenderableView, scale: CGFloat? = nil
+            ) throws(RenderingError) -> RenderedFrame {
+                var storage: RenderedFrame?
+                try capture(view, scale: scale, into: &storage)
+                guard let storage else { throw .captureFailed }
+                return storage
+            }
+
+            /// Lays out and captures a platform view, then encodes it as a PNG.
+            ///
+            /// Prefer ``renderedFrame(of:scale:)`` when the result is only compared.
+            /// - Parameters:
+            ///   - view: An attached view whose bounds define the output size.
+            ///   - scale: The pixels-per-point factor, or nil for the display's scale. Pass a
+            ///     fixed value to compare renders across devices.
+            /// - Returns: PNG bytes.
+            /// - Throws: The errors of ``renderedFrame(of:scale:)``, or
+            ///   ``RenderingError/encodingFailed`` when the capture cannot be encoded.
+            /// - Precondition: `scale` is nil or finite and positive.
+            public static func pngData(of view: RenderableView, scale: CGFloat? = nil) throws(RenderingError) -> Data {
+                try renderedFrame(of: view, scale: scale).pngData()
             }
 
             /// Pumps the main run loop until consecutive nonnil rendered frames match.
@@ -86,80 +160,63 @@
                 observeStableFrames(
                     timeout: timeout, minimumFrames: minimumFrames,
                     requiredStableFrames: requiredStableFrames, pollInterval: pollInterval,
-                    render: { pixels(of: view, scale: scale) })
+                    render: { try? renderedFrame(of: view, scale: scale) })
             }
 
-            /// Captures the view's raw pixels for cheap frame-to-frame comparison.
-            static func pixels(of view: RenderableView, scale: CGFloat?) -> Data? {
-                capture(view, scale: scale).flatMap { $0.dataProvider?.data as Data? }
-            }
-
-            static func capture(_ view: RenderableView, scale: CGFloat?) -> CGImage? {
+            /// Captures the view into `storage`, reusing its allocation when the size is unchanged.
+            static func capture(
+                _ view: RenderableView, scale: CGFloat?, into storage: inout RenderedFrame?
+            ) throws(RenderingError) {
                 precondition(scale.map { $0.isFinite && $0 > 0 } ?? true)
                 #if HOSTING_APPKIT
                     view.layoutSubtreeIfNeeded()
                     let bounds = view.bounds
-                    guard !bounds.isEmpty, let bitmap = bitmap(for: view, in: bounds, scale: scale) else {
-                        return nil
+                    let scale = scale ?? view.window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 1
+                    guard let pixels = pixelSize(of: bounds.size, scale: scale) else {
+                        throw .invalidSize(bounds.size)
                     }
-                    view.cacheDisplay(in: bounds, to: bitmap)
-                    return bitmap.cgImage
+                    // AppKit draws straight into the frame's buffer. Device RGB values are what
+                    // AppKit writes for sRGB content, so no conversion pass is needed.
+                    let drawn = RenderedFrame.fill(&storage, pixelWidth: pixels.width, pixelHeight: pixels.height) {
+                        var plane = $0.baseAddress?.assumingMemoryBound(to: UInt8.self)
+                        let bitmap = NSBitmapImageRep(
+                            bitmapDataPlanes: &plane, pixelsWide: pixels.width, pixelsHigh: pixels.height,
+                            bitsPerSample: 8, samplesPerPixel: RenderedFrame.bytesPerPixel, hasAlpha: true,
+                            isPlanar: false, colorSpaceName: .deviceRGB,
+                            bytesPerRow: pixels.width * RenderedFrame.bytesPerPixel,
+                            bitsPerPixel: 8 * RenderedFrame.bytesPerPixel)
+                        bitmap?.size = bounds.size
+                        bitmap.map { view.cacheDisplay(in: bounds, to: $0) }
+                        return bitmap != nil
+                    }
+                    guard drawn else {
+                        throw .captureFailed
+                    }
                 #else
                     view.layoutIfNeeded()
-                    guard !view.bounds.isEmpty else { return nil }
+                    let bounds = view.bounds
+                    guard pixelSize(of: bounds.size, scale: scale ?? 1) != nil else {
+                        throw .invalidSize(bounds.size)
+                    }
                     let format = UIGraphicsImageRendererFormat.preferred()
+                    // Standard range is 8-bit sRGB, the layout every frame uses.
+                    format.preferredRange = .standard
                     if let scale {
                         format.scale = scale
                     }
                     var drawn = false
-                    let image = UIGraphicsImageRenderer(size: view.bounds.size, format: format).image { _ in
-                        drawn = view.drawHierarchy(in: view.bounds, afterScreenUpdates: true)
+                    let image = UIGraphicsImageRenderer(size: bounds.size, format: format).image { _ in
+                        drawn = view.drawHierarchy(in: bounds, afterScreenUpdates: true)
                     }
                     // An undrawn hierarchy still produces a valid, blank image.
-                    return drawn ? image.cgImage : nil
+                    guard drawn else {
+                        throw .notDrawn
+                    }
+                    guard let cgImage = image.cgImage, RenderedFrame.draw(cgImage, into: &storage) else {
+                        throw .captureFailed
+                    }
                 #endif
             }
         #endif
-
-        #if HOSTING_APPKIT
-            private static func bitmap(for view: NSView, in bounds: CGRect, scale: CGFloat?) -> NSBitmapImageRep? {
-                guard let scale else {
-                    return view.bitmapImageRepForCachingDisplay(in: bounds)
-                }
-                let bitmap = NSBitmapImageRep(
-                    bitmapDataPlanes: nil,
-                    pixelsWide: Int((bounds.width * scale).rounded(.up)),
-                    pixelsHigh: Int((bounds.height * scale).rounded(.up)),
-                    bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-                    colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
-                bitmap?.size = bounds.size
-                return bitmap
-            }
-        #endif
-
-        private static func transparentContext(size: CGSize, scale: CGFloat) -> CGContext? {
-            guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) else {
-                return nil
-            }
-            return CGContext(
-                data: nil, width: Int((size.width * scale).rounded(.up)),
-                height: Int((size.height * scale).rounded(.up)), bitsPerComponent: 8, bytesPerRow: 0,
-                space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        }
-
-        private static func encodePNG(_ image: CGImage) -> Data? {
-            let data = NSMutableData()
-            guard
-                let destination = CGImageDestinationCreateWithData(
-                    data, UTType.png.identifier as CFString, 1, nil)
-            else {
-                return nil
-            }
-            CGImageDestinationAddImage(destination, image, nil)
-            guard CGImageDestinationFinalize(destination) else {
-                return nil
-            }
-            return data as Data
-        }
     }
 #endif
