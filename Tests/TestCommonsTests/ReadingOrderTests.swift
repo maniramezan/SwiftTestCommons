@@ -70,15 +70,32 @@ struct ReadingOrderTests {
         #expect(ReadingOrder.sharesRow(left, sameTop) == false)
     }
 
-    @Test("Tolerance boundary is exclusive")
+    @Test("Tolerance boundary is inclusive")
     func toleranceBoundary() {
         let shifted = right.offsetBy(dx: 0, dy: 1)
-        #expect(ReadingOrder.sharesRow(left, shifted) == false)
-        #expect(ReadingOrder.sharesRow(left, shifted, tolerance: 1.01))
-        #expect(ReadingOrder.follows(shifted, left, in: .leftToRight, rowTolerance: 1.01))
+        #expect(ReadingOrder.sharesRow(left, shifted))
+        #expect(ReadingOrder.follows(shifted, left, in: .leftToRight))
+        #expect(ReadingOrder.sharesRow(left, shifted, tolerance: 0.99) == false)
+        #expect(ReadingOrder.follows(shifted, left, in: .leftToRight, rowTolerance: 0.99) == false)
+        #expect(ReadingOrder.defaultRowTolerance == 1)
     }
 
-    @Test(arguments: [CGFloat.zero, -1, .infinity, .nan])
+    @Test("A zero tolerance matches identical vertical centers")
+    func zeroTolerance() {
+        #expect(ReadingOrder.sharesRow(left, right, tolerance: 0))
+        #expect(ReadingOrder.follows(right, left, in: .leftToRight, rowTolerance: 0))
+        #expect(ReadingOrder.sharesRow(left, right.offsetBy(dx: 0, dy: 0.25), tolerance: 0) == false)
+    }
+
+    @Test("Row checks agree with FrameGeometry")
+    func rowsMatchFrameGeometry() {
+        for offset in [CGFloat(0), 0.5, 1, 1.5, 3] {
+            let moved = right.offsetBy(dx: 0, dy: offset)
+            #expect(ReadingOrder.sharesRow(left, moved) == FrameGeometry.sharesRow(left, moved))
+        }
+    }
+
+    @Test(arguments: [CGFloat(-1), .infinity, .nan])
     func invalidToleranceDoesNotMatch(tolerance: CGFloat) {
         #expect(ReadingOrder.sharesRow(left, right, tolerance: tolerance) == false)
         #expect(ReadingOrder.follows(right, left, in: .leftToRight, rowTolerance: tolerance) == false)
