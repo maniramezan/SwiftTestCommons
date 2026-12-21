@@ -40,11 +40,13 @@ public func withTemporaryDirectory<Output>(
 /// Available on every platform the package supports, including Linux.
 /// - Parameters:
 ///   - prefix: An optional label placed before the directory's unique name, such as a test name.
+///   - isolation: The caller's actor; leave the default.
 ///   - body: Uses the directory, in the caller's isolation.
 /// - Returns: The value `body` returns.
 /// - Throws: An error creating or removing the directory, or an error thrown by `body`.
-public nonisolated(nonsending) func withTemporaryDirectory<Output>(
-    prefix: String? = nil, _ body: nonisolated(nonsending) (TemporaryDirectory) async throws -> Output
+public func withTemporaryDirectory<Output>(
+    prefix: String? = nil, isolation: isolated (any Actor)? = #isolation,
+    _ body: (TemporaryDirectory) async throws -> Output
 ) async throws -> Output {
     let directory = try TemporaryDirectory(prefix: prefix)
     let output: Output

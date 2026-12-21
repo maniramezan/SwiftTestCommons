@@ -31,12 +31,14 @@ public func withTemporaryUserDefaults<Output>(
 /// Available on every platform the package supports, including Linux.
 /// - Parameters:
 ///   - values: Property-list values to store before `body` runs.
+///   - isolation: The caller's actor; leave the default.
 ///   - body: Uses the preferences, in the caller's isolation.
 /// - Returns: The value `body` returns.
 /// - Throws: ``TemporaryUserDefaults/CreationError``, or an error thrown by `body`.
-public nonisolated(nonsending) func withTemporaryUserDefaults<Output>(
+public func withTemporaryUserDefaults<Output>(
     values: [String: any Sendable] = [:],
-    _ body: nonisolated(nonsending) (TemporaryUserDefaults) async throws -> Output
+    isolation: isolated (any Actor)? = #isolation,
+    _ body: (TemporaryUserDefaults) async throws -> Output
 ) async throws -> Output {
     let preferences = try TemporaryUserDefaults(values: values)
     defer { preferences.remove() }
