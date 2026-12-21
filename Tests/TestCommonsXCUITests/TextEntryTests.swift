@@ -17,6 +17,12 @@
             #expect(deletionCount(for: value, placeholder: placeholder) == expected)
         }
 
+        @Test
+        func aFieldWithoutAValueReadsAsEmpty() {
+            #expect(fieldText(nil).isEmpty)
+            #expect(fieldText("milk") == "milk")
+        }
+
         @Test(arguments: [
             (value: nil as String?, placeholder: nil as String?, expected: nil as Int?),
             (value: "•••", placeholder: "Password", expected: 3),

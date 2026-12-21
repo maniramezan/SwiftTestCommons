@@ -80,7 +80,8 @@
                 with: text, caretOffset: caretOffset, in: app, timeout: timeout, answering: prompts,
                 lookFirst: lookFirst, name: name, file: file, line: line
             ) { placeholder in
-                .value(text.isEmpty ? .empty(placeholder: placeholder) : .equals(text))
+                let match: TextMatch = text.isEmpty ? .empty(placeholder: placeholder) : .equals(text)
+                return .matching("value \(match)") { match.matches(fieldText($0.value)) }
             }
         }
 
@@ -151,7 +152,7 @@
                 lookFirst: lookFirst, name: name, file: file, line: line
             ) { placeholder in
                 .matching("shows \(text.count) bullets") { snapshot in
-                    characterCount(of: textValue(snapshot.value), placeholder: placeholder) == text.count
+                    characterCount(of: fieldText(snapshot.value), placeholder: placeholder) == text.count
                 }
             }
         }
@@ -169,11 +170,12 @@
             else { return false }
             // One snapshot gives both the value and the placeholder.
             let field = try? snapshot()
-            guard let field, let current = textValue(field.value) else {
-                XCTFail("\(name) did not report its text as a value.\n\(debugDescription)", file: file, line: line)
+            guard let field else {
+                XCTFail("\(name) could not be read.\n\(debugDescription)", file: file, line: line)
                 return false
             }
             let placeholder = field.placeholderValue
+            let current = fieldText(field.value)
             focus(caretOffset: caretOffset, in: app, budget: budget)
             let deletions = deletionCount(for: current, placeholder: placeholder)
             #if os(macOS) || targetEnvironment(macCatalyst)
@@ -202,6 +204,11 @@
                 _ = satisfies(.focused, within: timeout)
             #endif
         }
+    }
+
+    /// The text of a field, where an empty field's snapshot may carry no value at all.
+    func fieldText(_ value: Any?) -> String {
+        textValue(value) ?? ""
     }
 
     /// The deletes needed to clear `value`, or zero when it is only the placeholder.
