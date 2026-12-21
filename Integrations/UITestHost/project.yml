@@ -42,13 +42,28 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.testcommons.UITestHostUITests
         TEST_TARGET_NAME: UITestHost
+  # Runs TestCommonsUI inside the app, because UIKit draws hosted views only in a host application.
+  UITestHostUnitTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [UnitTests]
+    dependencies:
+      - target: UITestHost
+      - package: TestCommons
+        product: TestCommonsUI
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.testcommons.UITestHostUnitTests
 schemes:
   UITestHost:
     build:
       targets:
         UITestHost: all
         UITestHostUITests: [test]
+        UITestHostUnitTests: [test]
     test:
       targets:
         - name: UITestHostUITests
+          parallelizable: true
+        - name: UITestHostUnitTests
           parallelizable: true
