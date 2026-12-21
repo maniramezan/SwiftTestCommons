@@ -1,91 +1,225 @@
-#if canImport(XCTest) && (os(macOS) || os(iOS) || os(tvOS) || os(visionOS))
-    import TestCommons
+#if XCUI_AUTOMATION
+    import Foundation
     import XCTest
 
-    enum ElementCondition {
-        case exists
-        case enabled
-        case hittable
-        case selected
-        case focused
-        case absent
-        case label(String)
-        case labelContaining(String)
-        case value(String)
-        case valueContaining(String)
-        case emptyValue(placeholder: String?)
+    /// A state an element can be waited for or asked about.
+    ///
+    /// Pass a condition to ``XCUIAutomation/XCUIElement/wait(for:timeout:answering:lookFirst:named:file:line:)``
+    /// to assert it, or to ``XCUIAutomation/XCUIElement/satisfies(_:within:answering:lookFirst:)`` to ask
+    /// without asserting. A look reads the element's attributes from one snapshot, so combining
+    /// conditions with ``all(_:)`` costs no extra round trips, and a missing element reads as unmet
+    /// instead of recording a test failure.
+    ///
+    /// Every condition except ``absent``, ``notHittable`` and a ``negated`` one requires the element
+    /// to exist. So ``disabled`` is an existing element that is not enabled, while
+    /// `ElementCondition.enabled.negated` also holds for an element that is gone.
+    ///
+    /// ## Topics
+    ///
+    /// ### Existence
+    /// - ``exists``
+    /// - ``absent``
+    ///
+    /// ### Interaction state
+    /// - ``enabled``
+    /// - ``disabled``
+    /// - ``hittable``
+    /// - ``notHittable``
+    /// - ``selected``
+    /// - ``unselected``
+    /// - ``focused``
+    /// - ``unfocused``
+    ///
+    /// ### Text
+    /// - ``label(_:)``
+    /// - ``value(_:)``
+    /// - ``title(_:)``
+    /// - ``placeholder(_:)``
+    ///
+    /// ### Kind
+    /// - ``elementType(_:)``
+    ///
+    /// ### Custom and combined conditions
+    /// - ``matching(_:_:)``
+    /// - ``all(_:)``
+    /// - ``any(_:)``
+    /// - ``negated``
+    ///
+    /// ### Describing a condition
+    /// - ``description``
+    public struct ElementCondition: Sendable, CustomStringConvertible {
+        /// A phrase naming the state, such as `is enabled`, used in failure messages.
+        public let description: String
 
-        var predicate: NSPredicate {
-            switch self {
-            case .hittable:
-                NSPredicate { object, _ in
-                    guard let element = object as? XCUIElement else { return false }
-                    return MainActor.assumeIsolated { element.isHittableWithFrame }
-                }
-            case .selected:
-                NSPredicate(format: "exists == true AND isSelected == true")
-            case .focused:
-                NSPredicate(format: "exists == true AND hasFocus == true")
-            case .exists:
-                NSPredicate(format: "exists == true")
-            case .absent:
-                NSPredicate(format: "exists == false")
-            case .label(let value):
-                NSPredicate(format: "exists == true AND label == %@", value)
-            case .labelContaining(let value):
-                NSPredicate(format: "exists == true AND label CONTAINS %@", value)
-            case .enabled:
-                NSPredicate(format: "exists == true AND isEnabled == true")
-            case .value(let value):
-                NSPredicate(format: "exists == true AND value == %@", value)
-            case .valueContaining(let value):
-                NSPredicate(format: "exists == true AND value CONTAINS %@", value)
-            case .emptyValue(let placeholder):
-                // Cleared fields commonly report their placeholder as their value.
-                NSPredicate(format: "exists == true AND (value == '' OR value == %@)", placeholder ?? "")
+        let holds: @MainActor @Sendable (ElementLook) -> Bool
+
+        init(_ description: String, holds: @escaping @MainActor @Sendable (ElementLook) -> Bool) {
+            self.description = description
+            self.holds = holds
+        }
+
+        /// A condition on the attributes of an element that exists.
+        private static func attributes(
+            _ description: String, _ check: @escaping @MainActor @Sendable (any XCUIElementSnapshot) -> Bool
+        ) -> ElementCondition {
+            ElementCondition(description) { look in
+                guard let snapshot = look.snapshot else { return false }
+                return check(snapshot)
             }
         }
 
-        var description: String {
-            switch self {
-            case .exists: "exist"
-            case .enabled: "exist and become enabled"
-            case .hittable: "exist and become hittable"
-            case .selected: "exist and become selected"
-            case .focused: "exist and gain focus"
-            case .absent: "disappear"
-            case .label(let value): "exist with label equal to '\(value)'"
-            case .labelContaining(let value): "exist with label containing '\(value)'"
-            case .value(let value): "exist with value equal to '\(value)'"
-            case .valueContaining(let value): "exist with value containing '\(value)'"
-            case .emptyValue: "exist with an empty value"
-            }
-        }
+        /// The element is in the accessibility hierarchy. It may still be disabled or covered.
+        public static let exists = ElementCondition("exists") { $0.exists }
 
-        /// Matches a query whose `count` equals `count`.
-        static func queryCount(_ count: Int) -> NSPredicate {
-            NSPredicate(format: "count == %d", count)
-        }
-    }
-    extension XCUIElement {
-        /// Whether this element exists, has a usable frame, and is hittable.
+        /// The element is not in the accessibility hierarchy.
         ///
-        /// A snapshot can come back without geometry, every frame null up to the window, as seen
-        /// on an iOS 26 simulator, and asking such an element for hittability records a test
-        /// failure instead of returning false. So the frame is read from one snapshot first; a
-        /// snapshot of a missing element throws instead of failing the test.
-        @MainActor
-        var isHittableWithFrame: Bool {
-            ElementCondition.isHittable(frame: try? snapshot().frame) { isHittable }
+        /// An element that was never there is absent at the first look.
+        public static let absent = ElementCondition("is absent") { !$0.exists }
+
+        /// The element exists and is enabled. It may still be covered or off screen.
+        public static let enabled = attributes("is enabled") { $0.isEnabled }
+
+        /// The element exists and is not enabled.
+        public static let disabled = attributes("is disabled") { !$0.isEnabled }
+
+        /// The element exists, has a usable frame, and is hittable.
+        ///
+        /// The frame is read from a snapshot before hittability is asked, because asking an
+        /// element without geometry for hittability records a test failure instead of answering.
+        public static let hittable = ElementCondition("is hittable") { $0.isHittable }
+
+        /// The element is not hittable, because it is covered, off screen, or gone.
+        public static let notHittable = ElementCondition("is not hittable") { !$0.isHittable }
+
+        /// The element exists and reports itself selected, as tabs, segments, and rows do.
+        public static let selected = attributes("is selected") { $0.isSelected }
+
+        /// The element exists and does not report itself selected.
+        public static let unselected = attributes("is unselected") { !$0.isSelected }
+
+        /// The element exists and has focus.
+        ///
+        /// Focus is reported for the focus engine and keyboard navigation, as on tvOS and macOS.
+        /// An iOS text field being edited does not reliably report it; wait for the keyboard there.
+        public static let focused = attributes("has focus") { hasFocus($0) }
+
+        /// The element exists and does not have focus.
+        public static let unfocused = attributes("lacks focus") { !hasFocus($0) }
+
+        /// The element exists and its label satisfies `match`.
+        /// - Parameter match: How the label is compared.
+        /// - Returns: The condition.
+        public static func label(_ match: TextMatch) -> ElementCondition {
+            attributes("label \(match)") { match.matches($0.label) }
+        }
+
+        /// The element exists and its value, as text, satisfies `match`.
+        ///
+        /// A numeric value is compared by its decimal text. An element without a value never matches.
+        /// - Parameter match: How the value is compared.
+        /// - Returns: The condition.
+        public static func value(_ match: TextMatch) -> ElementCondition {
+            attributes("value \(match)") { match.matches(textValue($0.value)) }
+        }
+
+        /// The element exists and its title satisfies `match`.
+        /// - Parameter match: How the title is compared.
+        /// - Returns: The condition.
+        public static func title(_ match: TextMatch) -> ElementCondition {
+            attributes("title \(match)") { match.matches($0.title) }
+        }
+
+        /// The element exists and its placeholder satisfies `match`.
+        /// - Parameter match: How the placeholder is compared.
+        /// - Returns: The condition.
+        public static func placeholder(_ match: TextMatch) -> ElementCondition {
+            attributes("placeholder \(match)") { match.matches($0.placeholderValue) }
+        }
+
+        /// The element exists and is of `type`, such as a button that becomes a progress indicator.
+        /// - Parameter type: The expected element type.
+        /// - Returns: The condition.
+        public static func elementType(_ type: XCUIElement.ElementType) -> ElementCondition {
+            attributes("is of element type \(type.rawValue)") { $0.elementType == type }
+        }
+
+        /// The element exists and `predicate` accepts its snapshot.
+        ///
+        /// Use it for a state no built-in condition names, such as a child count or a frame.
+        /// - Parameters:
+        ///   - description: A phrase naming the state, such as `shows three badges`, for failure messages.
+        ///   - predicate: Reads the element's snapshot, which includes its descendants, and returns
+        ///     whether the state holds. It runs on the main actor at every look and must not assert.
+        /// - Returns: The condition.
+        public static func matching(
+            _ description: String,
+            _ predicate: @escaping @MainActor @Sendable (any XCUIElementSnapshot) -> Bool
+        ) -> ElementCondition {
+            attributes(description, predicate)
+        }
+
+        /// Every one of `conditions` holds at the same look.
+        ///
+        /// With no conditions it always holds.
+        /// - Parameter conditions: The conditions to combine.
+        /// - Returns: The condition.
+        public static func all(_ conditions: [ElementCondition]) -> ElementCondition {
+            ElementCondition(combinedDescription(conditions, joiner: "and", empty: "is anything")) { look in
+                conditions.allSatisfy { $0.holds(look) }
+            }
+        }
+
+        /// At least one of `conditions` holds.
+        ///
+        /// With no conditions it never holds.
+        /// - Parameter conditions: The conditions to choose from.
+        /// - Returns: The condition.
+        public static func any(_ conditions: [ElementCondition]) -> ElementCondition {
+            ElementCondition(combinedDescription(conditions, joiner: "or", empty: "is nothing")) { look in
+                conditions.contains { $0.holds(look) }
+            }
+        }
+
+        /// The opposite of this condition, which also holds while the element is missing.
+        public var negated: ElementCondition {
+            let holds = holds
+            return ElementCondition("not (\(description))") { !holds($0) }
+        }
+
+        private static func combinedDescription(
+            _ conditions: [ElementCondition], joiner: String, empty: String
+        ) -> String {
+            switch conditions.count {
+            case 0: empty
+            case 1: conditions[0].description
+            default: conditions.map { "(\($0.description))" }.joined(separator: " \(joiner) ")
+            }
         }
     }
 
     extension ElementCondition {
-        /// Whether an element with `frame`, nil when it is missing, is hittable. `isHittable` is
-        /// asked only when ``FrameGeometry/isUsable(_:)`` accepts the frame.
-        static func isHittable(frame: CGRect?, isHittable: () -> Bool) -> Bool {
-            guard let frame, FrameGeometry.isUsable(frame) else { return false }
-            return isHittable()
+        /// The query counterpart of ``selected``, for counting matches in one round trip.
+        static var selectedPredicate: NSPredicate { NSPredicate(format: "isSelected == true") }
+    }
+
+    /// An element's value as text: a string as it is, a number by its decimal text, else nil.
+    func textValue(_ value: Any?) -> String? {
+        switch value {
+        case let text as String: text
+        case let number as NSNumber: number.stringValue
+        default: nil
         }
+    }
+
+    /// Whether a snapshot reports focus.
+    ///
+    /// The `hasFocus` attribute is not declared for macOS, where the snapshot's dictionary carries it.
+    @MainActor
+    func hasFocus(_ snapshot: any XCUIElementSnapshot) -> Bool {
+        #if os(macOS)
+            (snapshot.dictionaryRepresentation[.hasFocus] as? Bool) ?? false
+        #else
+            snapshot.hasFocus
+        #endif
     }
 #endif

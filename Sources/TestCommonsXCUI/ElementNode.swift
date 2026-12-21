@@ -1,5 +1,6 @@
-#if os(macOS) || os(iOS) || os(visionOS)
+#if XCUI_AUTOMATION
     import CoreGraphics
+    import XCTest
 
     /// An in-memory copy of an accessibility hierarchy, read in one snapshot round trip.
     ///
@@ -33,6 +34,14 @@
             return best
         }
 
+        /// The frame of the first descendant with `identifier`, or nil for an empty identifier or no
+        /// match.
+        func frame(of identifier: String) -> CGRect? {
+            guard !identifier.isEmpty else { return nil }
+            if self.identifier == identifier { return frame }
+            return children.lazy.compactMap { $0.frame(of: identifier) }.first
+        }
+
         /// Every frame in the tree, in depth-first order.
         ///
         /// Comparing signatures before and after a drag shows whether any content moved.
@@ -55,19 +64,15 @@
         private func area(_ frame: CGRect) -> CGFloat { frame.width * frame.height }
     }
 
-    #if canImport(XCTest)
-        import XCTest
-
-        extension ElementNode {
-            /// Copies a snapshot's types, identifiers, frames, and children.
-            @MainActor
-            init(_ snapshot: any XCUIElementSnapshot) {
-                let containers: Set<XCUIElement.ElementType> = [.scrollView, .table, .collectionView]
-                kind = containers.contains(snapshot.elementType) ? .scrollContainer : .other
-                identifier = snapshot.identifier
-                frame = snapshot.frame
-                children = snapshot.children.map { ElementNode($0) }
-            }
+    extension ElementNode {
+        /// Copies a snapshot's types, identifiers, frames, and children.
+        @MainActor
+        init(_ snapshot: any XCUIElementSnapshot) {
+            let containers: Set<XCUIElement.ElementType> = [.scrollView, .table, .collectionView]
+            kind = containers.contains(snapshot.elementType) ? .scrollContainer : .other
+            identifier = snapshot.identifier
+            frame = snapshot.frame
+            children = snapshot.children.map { ElementNode($0) }
         }
-    #endif
+    }
 #endif

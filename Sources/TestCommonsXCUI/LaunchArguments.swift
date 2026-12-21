@@ -1,4 +1,4 @@
-#if canImport(XCTest) && (os(macOS) || os(iOS) || os(tvOS) || os(visionOS))
+#if XCUI_AUTOMATION
     /// Removes every occurrence of each key and its value, then appends the new pairs in order.
     ///
     /// A trailing key without a value is removed. Unrelated flags keep their positions.

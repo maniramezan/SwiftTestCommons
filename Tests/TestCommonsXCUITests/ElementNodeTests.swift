@@ -1,4 +1,4 @@
-#if os(macOS) || os(iOS) || os(visionOS)
+#if XCUI_AUTOMATION
     import CoreGraphics
     import Testing
 
@@ -38,6 +38,29 @@
             #expect(tree.owningScrollContainer(of: "row") == nil)
             #expect(tree.owningScrollContainer(of: "missing") == nil)
             #expect(tree.owningScrollContainer(of: "") == nil)
+        }
+
+        @Test
+        func aFrameIsFoundByIdentifier() {
+            let row = CGRect(x: 0, y: 100, width: 10, height: 10)
+            let tree = scroll(CGRect(x: 0, y: 0, width: 100, height: 100), [element("a", .zero, [element("b", row)])])
+            #expect(tree.frame(of: "b") == row)
+            #expect(tree.frame(of: "missing") == nil)
+            #expect(tree.frame(of: "") == nil)
+        }
+
+        @Test
+        @MainActor
+        func aSnapshotIsCopiedWithItsChildren() {
+            let child = FakeSnapshot { $0.identifier = "row" }
+            let node = ElementNode(
+                FakeSnapshot {
+                    $0.elementType = .scrollView
+                    $0.children = [child]
+                })
+            #expect(node.kind == .scrollContainer)
+            #expect(node.children.map(\.identifier) == ["row"])
+            #expect(node.children.map(\.kind) == [.other])
         }
 
         @Test

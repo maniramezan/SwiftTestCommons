@@ -1,9 +1,12 @@
 # ``TestCommonsXCUI/XCUIAutomation``
 
-UI automation types extended by TestCommonsXCUI.
+XCTest's UI automation types, with the methods TestCommonsXCUI adds to them.
 
 ## Topics
 
-### Scrollable elements
+### Extended types
 
 - ``/TestCommonsXCUI/XCUIAutomation/XCUIElement``
+- ``/TestCommonsXCUI/XCUIAutomation/XCUIElementQuery``
+- ``/TestCommonsXCUI/XCUIAutomation/XCUIApplication``
+- ``/TestCommonsXCUI/XCUIAutomation/XCUIDevice``

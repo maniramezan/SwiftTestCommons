@@ -1,73 +1,102 @@
 # ``TestCommonsXCUI``
 
-XCTest assertions and bounded interactions for UI test targets.
+Waits, bounded interactions, and assertions for XCTest UI test targets.
 
 ## Overview
 
-Link this product into XCTest UI targets. Use the core `TestCommons` product for
-geometry, recorders, and isolated storage in other targets, including shipping tools.
-This product supports iOS and Mac Catalyst 18, macOS 15, and visionOS 2 or later with Swift 6
-language mode. On tvOS 18, waits, assertions, and launch configuration are available; gesture
-helpers are not, because tvOS UI tests navigate with the remote. The software keyboard helpers
-are available on iOS, Mac Catalyst, and visionOS only.
+Link this product into UI test targets only. It adds methods to XCTest's own types: waits and
+interactions to `XCUIElement`, counts to `XCUIElementQuery`, the keyboard, launch configuration, and
+lifecycle to `XCUIApplication`, and device state to `XCUIDevice`. Assertions without one receiver are
+functions named `XCTAssert…`.
 
-Wait and scroll helpers run on the main actor. They accept caller-controlled timeout
-or swipe budgets. Assertion helpers forward the caller's source location by default.
-Keep application launch configuration and accessibility identifiers in your own target.
+```swift
+import TestCommonsXCUI
+import XCTest
+
+final class CheckoutUITests: XCTestCase {
+    @MainActor
+    func testPaying() {
+        let app = XCUIApplication()
+        app.launch()
+        app.buttons["pay"].tapWhenHittable(timeout: .seconds(10), named: "Pay")
+        app.staticTexts["status"].waitForLabel("Paid", timeout: .seconds(5))
+    }
+}
+```
+
+### Shared rules
+
+- Every timeout is a `Duration` the caller chooses; none has a default. It bounds the whole call,
+  however many steps the call takes. Only answering a system prompt restarts it, once.
+- A helper that takes `file` and `line` fails the test when it returns `false` or `nil`. The others only
+  answer: ``XCUIAutomation/XCUIElement/satisfies(_:within:answering:lookFirst:)`` asks about a state, and
+  ``XCUIAutomation/XCUIElement/scroll(revealing:until:maxAttempts:by:in:)`` scrolls.
+- Failures are reported at the caller. A wrapper should accept and forward `file` and `line`.
+- Everything runs on the main actor.
+
+### Supported platforms
+
+iOS and iPadOS 18, Mac Catalyst 18, macOS 15, tvOS 18, visionOS 2, and watchOS 11, with Swift 6
+language mode. Each symbol names the platforms it is missing on:
+
+- tvOS has no touch gestures. Move focus with `XCUIRemote.moveFocus(to:pressing:maxPresses:)`, which
+  exists only there.
+- The software keyboard helpers are for iOS, iPadOS, Mac Catalyst, and visionOS.
+- watchOS builds, but no test in this package runs there. It has no text entry helpers, permission
+  reset, or device appearance.
+- System prompts such as ``SystemPrompt/savePassword`` exist on iOS and iPadOS only.
 
 ## Topics
 
 ### Guides
 
-- <doc:SynchronizingUIInteractions>
+- <doc:WaitingForElementState>
+- <doc:AnsweringSystemPrompts>
+- <doc:ScrollingToElements>
+- <doc:EnteringText>
+- <doc:CheckingLayout>
 - <doc:ConfiguringUITestLaunches>
+- <doc:DrivingTheAppAndDevice>
 
-### Element state assertions
+### Existence and state
 
-- ``waitForExistence(_:timeout:answering:lookFirst:named:file:line:)``
-- ``waitForEnabled(_:timeout:named:file:line:)``
-- ``waitForValue(_:on:timeout:named:file:line:)``
-- ``waitForValueContaining(_:on:timeout:named:file:line:)``
-- ``waitForSelection(_:timeout:named:file:line:)``
-- ``waitForFocus(_:timeout:named:file:line:)``
-- ``waitForCount(_:of:timeout:named:file:line:)``
-- ``waitForSelectedCount(_:expected:named:timeout:file:line:)``
+- ``ElementCondition``
+- ``HittableMatch``
 
-### Interaction readiness
+### Labels and values
 
-- ``waitForHittability(_:timeout:answering:lookFirst:named:file:line:)``
-- ``waitForAbsence(_:timeout:answering:lookFirst:named:file:line:)``
-- ``waitForLabel(_:on:timeout:named:file:line:)``
-- ``waitForLabelContaining(_:on:timeout:named:file:line:)``
+- ``TextMatch``
 
 ### System prompts
 
 - ``SystemPrompt``
-- ``answerSystemPrompts(_:)``
-- ``waitAnsweringSystemPrompts(_:timeout:lookFirst:until:)``
 
-### Layout assertions
+### Text input and keyboard
 
-- ``XCTAssertReadingOrder(first:second:direction:_:rowTolerance:file:line:)``
-- ``XCTAssertReadingOrder(_:direction:_:rowTolerance:file:line:)``
+- ``KeyboardDismissal``
 
-### Bounded scrolling
+### Scrolling
+
+- ``ScrollReveal``
+- ``ScrollGesture``
+
+### Layout
+
+- ``XCTAssertReadingOrder(_:direction:rowTolerance:named:file:line:)-([CGRect],_,_,_,_,_)``
+- ``XCTAssertReadingOrder(_:direction:rowTolerance:named:file:line:)-([XCUIElement],_,_,_,_,_)``
+- ``XCTAssertContained(_:in:tolerance:named:file:line:)-(CGRect,_,_,_,_,_)``
+- ``XCTAssertContained(_:in:tolerance:named:file:line:)-(XCUIElement,_,_,_,_,_)``
+- ``XCTAssertNoOverlap(_:named:file:line:)-([CGRect],_,_,_)``
+- ``XCTAssertNoOverlap(_:named:file:line:)-([XCUIElement],_,_,_)``
+- ``XCTAssertAligned(_:along:tolerance:named:file:line:)-([CGRect],_,_,_,_,_)``
+- ``XCTAssertAligned(_:along:tolerance:named:file:line:)-([XCUIElement],_,_,_,_,_)``
+- ``FrameAlignment``
+
+### Accessibility
+
+- ``XCTAssertAccessibilityAudit(of:for:exempting:named:file:line:)``
+- ``AccessibilityAuditExemption``
+
+### Extended types
 
 - ``TestCommonsXCUI/XCUIAutomation``
-
-### Launch configuration
-
-- ``configureLocale(of:language:locale:)``
-- ``configureLayoutDirection(of:_:)``
-- ``configureContentSizeCategory(of:_:)``
-
-### Automation support
-
-- ``attachDiagnostics(of:to:named:lifetime:)``
-- ``uniqueHittableElement(in:file:line:)``
-- ``replaceText(in:with:caretOffset:timeout:named:file:line:)``
-- ``textInput(in:timeout:)``
-- ``waitForKeyboard(in:timeout:file:line:)``
-- ``dismissKeyboard(in:by:timeout:file:line:)``
-- ``isKeyboardShown(in:)``
-- ``KeyboardDismissal``

@@ -1,36 +1,33 @@
-#if os(macOS) || os(iOS) || os(visionOS) || os(tvOS)
+#if XCUI_AUTOMATION
     import Foundation
 
-    /// Looks until `look` returns true or `timeout` passes, pausing up to `interval` between looks.
+    /// Looks until `look` returns true or `timeout` passes, pausing between looks.
     ///
+    /// The first look is made before any pause. Pauses start at `initialInterval` and double up to
+    /// `maximumInterval`, and the last pause ends at the deadline, where one more look is made.
     /// A look that starts before the deadline decides the result even when it returns after it,
     /// so an accessibility query that stalls on a loaded simulator cannot turn a condition that
-    /// already holds into a timeout. The first look is made before any pause, and the last pause
-    /// ends at the deadline, where one more look is made.
+    /// already holds into a timeout.
     func poll(
-        timeout: TimeInterval,
-        interval: TimeInterval = 0.25,
+        timeout: Duration,
+        initialInterval: Duration = WaitTuning.pollInitialInterval,
+        maximumInterval: Duration = WaitTuning.pollMaximumInterval,
         clock: () -> ContinuousClock.Instant = { ContinuousClock.now },
-        pause: (TimeInterval) -> Void = { RunLoop.current.run(until: Date().addingTimeInterval($0)) },
+        pause: (Duration) -> Void = { RunLoop.current.run(until: Date().addingTimeInterval($0.timeInterval)) },
         until look: () -> Bool
     ) -> Bool {
         let start = clock()
+        var interval = initialInterval
         while true {
             if look() {
                 return true
             }
-            let remaining = remainingTimeout(timeout, elapsed: start.duration(to: clock()))
-            guard remaining > 0 else {
+            let remaining = timeout - start.duration(to: clock())
+            guard remaining > .zero else {
                 return false
             }
             pause(min(interval, remaining))
+            interval = min(interval * 2, maximumInterval)
         }
-    }
-
-    /// The part of `timeout` left after `elapsed`, never negative.
-    func remainingTimeout(_ timeout: TimeInterval, elapsed: Duration) -> TimeInterval {
-        let components = elapsed.components
-        let seconds = Double(components.seconds) + Double(components.attoseconds) / 1e18
-        return max(0, timeout - seconds)
     }
 #endif
