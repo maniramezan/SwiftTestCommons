@@ -12,7 +12,7 @@ concurrency:
 
 env:
   XCODE_VERSION: '26.6'
-  # Two simulators so every xcodebuild test run fans out across clones.
+  # Two simulators so every xcodebuild test run fans out.
   SIMULATOR_A: 'platform=iOS Simulator,name=iPhone 17,OS=latest'
   SIMULATOR_B: 'platform=iOS Simulator,name=iPhone 17 Pro,OS=latest'
   # One DerivedData folder per job, so later steps reuse what earlier steps built.
@@ -110,12 +110,15 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$DERIVED_DATA"
 
-      - name: XCUI helpers against the fixture app
+      # Runs the scheme's UI tests and its hosted rendering tests (UITestHostUnitTests). The
+      # simulators share the test classes instead of each running all of them.
+      - name: XCUI helpers and hosted rendering in the fixture app
         if: ${{ !cancelled() }}
         run: |
           xcodebuild test-without-building -project Integrations/UITestHost/UITestHost.xcodeproj -scheme UITestHost \
             -destination "$SIMULATOR_A" -destination "$SIMULATOR_B" \
             -parallel-testing-enabled YES -parallel-testing-worker-count 2 \
+            -parallelize-tests-among-destinations \
             -derivedDataPath "$DERIVED_DATA" \
             -resultBundlePath UITestHost.xcresult
 
