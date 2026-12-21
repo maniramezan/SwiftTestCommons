@@ -21,11 +21,13 @@ struct MotionScreen: View {
                 .frame(width: 60, height: 60)
                 .accessibilityIdentifier("box")
                 .padding(.leading, offset)
+            // The position repeats only after 20 seconds, longer than any wait here, so looks that
+            // are slow and evenly spaced cannot keep catching it at the same place.
             TimelineView(.periodic(from: .now, by: 0.1)) { context in
                 let tick = Int(context.date.timeIntervalSinceReferenceDate * 10)
                 Text("Restless")
                     .accessibilityIdentifier("restless")
-                    .padding(.leading, CGFloat(tick % 20) * 4)
+                    .padding(.leading, CGFloat(tick % 200))
             }
             Text(moved ? "Status: moved" : "Status: still")
                 .accessibilityIdentifier("status")
