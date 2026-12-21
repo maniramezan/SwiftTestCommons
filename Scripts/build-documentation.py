@@ -1,46 +1,76 @@
 #!/usr/bin/env python3
-"""Build all DocC archives and verify declared API coverage and guide examples."""
+"""Build all DocC archives and verify declared API coverage, curation, links, and Swift examples.
+
+The archives are built for iOS, where a DocC warning fails the build. A second build for macOS
+catches symbol links that work on iOS only.
+"""
 
 import json
+import os
 import re
+import shutil
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
+MODULES = ("TestCommons", "TestCommonsXCUI", "TestCommonsUI")
+# TestCommonsXCUI depends on TestCommons, so these schemes build all three archives.
+SCHEMES = ("TestCommonsXCUI", "TestCommonsUI")
+
 OUTPUT = ROOT / ".build" / "documentation"
 PRODUCTS = OUTPUT / "Build" / "Products" / "Debug-iphonesimulator"
-MODULES = ("TestCommons", "TestCommonsXCUI", "TestCommonsUI")
+MACOS_OUTPUT = ROOT / ".build" / "documentation-macos"
+MACOS_PRODUCTS = MACOS_OUTPUT / "Build" / "Products" / "Debug"
+
+DOCC_FLAGS = "--analyze --experimental-documentation-coverage"
+# The mangled names of the platform types that RenderableView and HostedView resolve to.
+PLATFORM_TYPES = {"So6UIViewC": "So6NSViewC", "So8UIWindowC": "So8NSWindowC"}
 
 
-def build():
-    OUTPUT.mkdir(parents=True, exist_ok=True)
-    log = OUTPUT / "build.log"
-    command = [
-        "xcodebuild",
-        "-scheme", "TestCommonsXCUI",
-        "-destination", "generic/platform=iOS Simulator",
-        "-derivedDataPath", str(OUTPUT),
-        "docbuild",
-        "OTHER_DOCC_FLAGS=--warnings-as-errors --analyze "
-        "--experimental-documentation-coverage",
-    ]
-    print("Building DocC archives for all products…", flush=True)
+def build(destination, output, flags):
+    """Builds every archive into `output` and returns the log."""
+    # An unchanged archive is not rebuilt, and would not repeat its warnings.
+    for archive in (output / "Build" / "Products").glob("*/*.doccarchive"):
+        shutil.rmtree(archive)
+    output.mkdir(parents=True, exist_ok=True)
+    log = output / "build.log"
     with log.open("w") as stream:
-        result = subprocess.run(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT)
-        if result.returncode == 0:
-            command[2] = "TestCommonsUI"
-            result = subprocess.run(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT)
+        for scheme in SCHEMES:
+            result = subprocess.run([
+                "xcodebuild",
+                "-scheme", scheme,
+                "-destination", destination,
+                "-derivedDataPath", str(output),
+                "docbuild",
+                f"OTHER_DOCC_FLAGS={flags}",
+            ], cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT)
+            if result.returncode:
+                break
+    text = log.read_text()
     if result.returncode:
-        print(log.read_text())
-        raise SystemExit(result.returncode)
+        print(text)
+        raise SystemExit(f"DocC build for {destination} failed; log: {log}")
     print(f"Build log: {log}")
+    return text
 
 
-def check_coverage(module):
+def build_all():
+    """Builds the iOS and macOS archives side by side and returns the macOS log."""
+    print("Building DocC archives for iOS and macOS…", flush=True)
+    with ThreadPoolExecutor() as pool:
+        ios = pool.submit(
+            build, "generic/platform=iOS Simulator", OUTPUT, f"--warnings-as-errors {DOCC_FLAGS}")
+        macos = pool.submit(build, "generic/platform=macOS", MACOS_OUTPUT, DOCC_FLAGS)
+        ios.result()
+        return macos.result()
+
+
+def declared_symbols(output, module):
+    """Returns the public symbols that `module` declares, by precise identifier."""
     symbols = {}
-    graphs = OUTPUT / "Build" / "Intermediates.noindex"
-    for path in graphs.rglob("*.symbols.json"):
+    for path in (output / "Build" / "Intermediates.noindex").rglob("*.symbols.json"):
         graph = json.loads(path.read_text())
         if graph["module"]["name"] != module:
             continue
@@ -53,16 +83,33 @@ def check_coverage(module):
             if symbol["accessLevel"] in ("public", "open"):
                 symbols[symbol["identifier"]["precise"]] = symbol
     if not symbols:
-        raise SystemExit(f"No declared public symbols found for {module}")
+        raise SystemExit(f"No declared public symbols found for {module} in {output}")
+    return symbols
 
+
+def identifiers_by_path(symbols):
+    paths = {}
+    for identifier, symbol in symbols.items():
+        paths.setdefault("/".join(symbol["pathComponents"]), set()).add(identifier)
+    return paths
+
+
+def check_coverage(module):
+    symbols = declared_symbols(OUTPUT, module)
     archive = PRODUCTS / f"{module}.doccarchive"
     coverage = {
         entry["referencePath"]: entry
         for entry in json.loads((archive / "documentation-coverage.json").read_text())
     }
     pages = {}
+    curated = set()
     for path in (archive / "data" / "documentation").rglob("*.json"):
         page = json.loads(path.read_text())
+        # DocC lists every symbol somewhere: it groups the ones nobody curated by kind and marks
+        # those sections as generated. Only a handwritten list under a heading counts.
+        for section in page.get("topicSections", []):
+            if section.get("title") and not section.get("generated"):
+                curated.update(section["identifiers"])
         identifier = page.get("metadata", {}).get("externalID")
         if identifier:
             pages[identifier] = page
@@ -76,9 +123,11 @@ def check_coverage(module):
         if not page:
             errors.append(f"{name}: missing rendered DocC page")
             continue
-        entry = coverage[page["identifier"]["url"]]
-        if not entry["hasAbstract"] or not entry["isCurated"]:
-            errors.append(f"{name}: missing summary or Topics curation")
+        url = page["identifier"]["url"]
+        if not coverage[url]["hasAbstract"]:
+            errors.append(f"{name}: missing summary")
+        if url not in curated:
+            errors.append(f"{name}: not listed under a heading in a Topics section")
         signature = symbol.get("functionSignature", {})
         expected_parameters = {
             parameter.get("internalName", parameter["name"])
@@ -107,6 +156,73 @@ def check_coverage(module):
     print(f"Archive: {archive}")
 
 
+def is_platform_difference(message, ios_paths, macos_paths):
+    """Whether a macOS link warning only reflects API that differs between the platforms.
+
+    Links to API that macOS does not have cannot resolve there. Neither can a link that picks an
+    overload by hash when a parameter is a `UIView` on iOS and an `NSView` on macOS, because the
+    hash covers the parameter types. Any other warning is a mistake in the link.
+    """
+    missing = re.match(r"'(?P<name>.+?)' doesn't exist at '(?P<parent>[^']+)'", message)
+    if missing:
+        name = re.sub(r"-[0-9a-z]{4,5}$", "", missing["name"])
+        for path in ios_paths.keys() - macos_paths.keys():
+            parent, _, last = path.rpartition("/")
+            if last == name and (not parent or missing["parent"].endswith(f"/{parent}")):
+                return True
+        return False
+    overload = re.match(r"'\w+' isn't a disambiguation for '(?P<name>.+?)' at '(?P<parent>[^']+)'", message)
+    if overload:
+        for path, identifiers in ios_paths.items():
+            parent, _, last = path.rpartition("/")
+            if last != overload["name"] or (parent and not overload["parent"].endswith(f"/{parent}")):
+                continue
+            translated = set()
+            for identifier in identifiers:
+                for uikit, appkit in PLATFORM_TYPES.items():
+                    identifier = identifier.replace(uikit, appkit)
+                translated.add(identifier)
+            if translated != identifiers and translated == macos_paths.get(path):
+                return True
+    return False
+
+
+def check_macos(log):
+    ios_paths = {}
+    macos_paths = {}
+    for module in MODULES:
+        ios_paths.update(identifiers_by_path(declared_symbols(OUTPUT, module)))
+        macos_paths.update(identifiers_by_path(declared_symbols(MACOS_OUTPUT, module)))
+        if not (MACOS_PRODUCTS / f"{module}.doccarchive").exists():
+            raise SystemExit(f"No macOS archive was built for {module}")
+    # The checks above read the iOS archives, so API that exists on macOS alone would escape them.
+    errors = [f"{path}: declared on macOS only, where documentation is not checked"
+              for path in sorted(macos_paths.keys() - ios_paths.keys())]
+    expected = 0
+    pattern = rf"^({re.escape(str(ROOT))}/Sources/\S+?): (?:warning|error): (.*)$"
+    for location, message in sorted(set(re.findall(pattern, log, re.MULTILINE))):
+        if is_platform_difference(message, ios_paths, macos_paths):
+            expected += 1
+        else:
+            errors.append(f"{location}: {message}")
+    if errors:
+        raise SystemExit("macOS documentation problems:\n" + "\n".join(errors))
+    print(f"macOS: links resolve, except {expected} to API that differs from iOS")
+
+
+def swift_examples():
+    """Yields a name and the code of every complete Swift example in the README and the guides."""
+    documents = [ROOT / "README.md"]
+    for module in MODULES:
+        documents += sorted((ROOT / "Sources" / module / f"{module}.docc").glob("*.md"))
+    for document in documents:
+        blocks = re.findall(r"```swift\n(.*?)\n```", document.read_text(), re.DOTALL)
+        for number, code in enumerate(blocks, 1):
+            # Package manifest excerpts do not compile on their own.
+            if ".package(url:" not in code:
+                yield f"{document.stem}-{number}", code
+
+
 def check_examples():
     sdk = Path(subprocess.check_output(
         ["xcrun", "--sdk", "iphonesimulator", "--show-sdk-path"], text=True
@@ -117,30 +233,37 @@ def check_examples():
     testing_plugin = compiler.parent.parent / "lib/swift/host/plugins/testing/libTestingMacros.dylib"
     examples = OUTPUT / "examples"
     examples.mkdir(exist_ok=True)
-    count = 0
-    for module in MODULES:
-        catalog = ROOT / "Sources" / module / f"{module}.docc"
-        for article in sorted(catalog.glob("*.md")):
-            for number, code in enumerate(re.findall(r"```swift\n(.*?)\n```", article.read_text(), re.DOTALL), 1):
-                source = examples / f"{article.stem}-{number}.swift"
-                source.write_text(code + "\n")
-                subprocess.run([
-                    "xcrun", "swiftc", "-typecheck", "-swift-version", "6",
-                    "-target", "arm64-apple-ios18.0-simulator", "-sdk", str(sdk),
-                    "-I", str(PRODUCTS),
-                    "-I", str(sdk.parents[1] / "usr" / "lib"),
-                    "-F", str(sdk.parents[1] / "Library" / "Frameworks"),
-                    "-load-plugin-library", str(testing_plugin),
-                    str(source),
-                ], cwd=ROOT, check=True)
-                count += 1
-    if not count:
-        raise SystemExit("No Swift guide examples found")
-    print(f"Type-checked {count} Swift guide examples")
+
+    def type_check(example):
+        name, code = example
+        source = examples / f"{name}.swift"
+        source.write_text(code + "\n")
+        return subprocess.run([
+            "xcrun", "swiftc", "-typecheck", "-swift-version", "6",
+            "-target", "arm64-apple-ios18.0-simulator", "-sdk", str(sdk),
+            "-I", str(PRODUCTS),
+            "-I", str(sdk.parents[1] / "usr" / "lib"),
+            "-F", str(sdk.parents[1] / "Library" / "Frameworks"),
+            "-load-plugin-library", str(testing_plugin),
+            str(source),
+        ], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+
+    with ThreadPoolExecutor(max_workers=os.cpu_count()) as pool:
+        results = list(pool.map(type_check, swift_examples()))
+    if not results:
+        raise SystemExit("No Swift examples found")
+    for result in results:
+        if result.stdout:
+            print(result.stdout)
+    failures = sum(1 for result in results if result.returncode)
+    if failures:
+        raise SystemExit(f"{failures} of {len(results)} Swift examples do not type-check")
+    print(f"Type-checked {len(results)} Swift examples from the README and the guides")
 
 
 if __name__ == "__main__":
-    build()
+    macos_log = build_all()
     for module in MODULES:
         check_coverage(module)
+    check_macos(macos_log)
     check_examples()
