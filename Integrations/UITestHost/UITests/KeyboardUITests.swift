@@ -11,25 +11,25 @@ final class KeyboardUITests: XCTestCase {
         let app = launchFixture("text")
         let name = app.textFields["name"]
         let search = app.textFields["search"]
-        XCTAssertTrue(waitForHittability(name, timeout: 10, named: "Name"))
-        XCTAssertFalse(isKeyboardShown(in: app))
-        XCTAssertTrue(dismissKeyboard(in: app, by: .returnKey(), timeout: 1), "No keyboard is nothing to do.")
+        XCTAssertTrue(name.waitToBeHittable(timeout: .seconds(10), named: "Name"))
+        XCTAssertFalse(app.isKeyboardShown)
+        XCTAssertTrue(app.dismissKeyboard(by: .returnKey(), timeout: .seconds(1)), "No keyboard is nothing to do.")
 
         name.tap()
-        XCTAssertTrue(waitForKeyboard(in: app, timeout: 10))
+        XCTAssertTrue(app.waitForKeyboard(timeout: .seconds(10)))
         XCTAssertEqual(returnKeys(identified: "Return", in: app).count, 1)
-        XCTAssertTrue(dismissKeyboard(in: app, by: .returnKey(), timeout: 10))
-        XCTAssertFalse(isKeyboardShown(in: app))
+        XCTAssertTrue(app.dismissKeyboard(by: .returnKey(), timeout: .seconds(10)))
+        XCTAssertFalse(app.isKeyboardShown)
 
         search.tap()
-        XCTAssertTrue(waitForKeyboard(in: app, timeout: 10))
+        XCTAssertTrue(app.waitForKeyboard(timeout: .seconds(10)))
         XCTAssertEqual(returnKeys(identified: "Search", in: app).count, 1)
-        XCTAssertTrue(dismissKeyboard(in: app, by: .returnKey(), timeout: 10))
+        XCTAssertTrue(app.dismissKeyboard(by: .returnKey(), timeout: .seconds(10)))
 
         name.tap()
-        XCTAssertTrue(waitForKeyboard(in: app, timeout: 10))
+        XCTAssertTrue(app.waitForKeyboard(timeout: .seconds(10)))
         XCTAssertTrue(
-            dismissKeyboard(in: app, by: .returnKey(identifiers: []), timeout: 10),
+            app.dismissKeyboard(by: .returnKey(identifiers: []), timeout: .seconds(10)),
             "With no key to tap, a typed return dismisses.")
     }
 
@@ -38,29 +38,34 @@ final class KeyboardUITests: XCTestCase {
         let app = launchFixture("text")
         let name = app.textFields["name"]
         let done = app.buttons["done"]
-        XCTAssertTrue(waitForHittability(name, timeout: 10, named: "Name"))
+        XCTAssertTrue(name.waitToBeHittable(timeout: .seconds(10), named: "Name"))
 
         name.tap()
-        XCTAssertTrue(waitForKeyboard(in: app, timeout: 10))
-        XCTAssertTrue(dismissKeyboard(in: app, by: .tapping(done), timeout: 10))
+        XCTAssertTrue(app.waitForKeyboard(timeout: .seconds(10)))
+        XCTAssertTrue(app.dismissKeyboard(by: .tapping(done), timeout: .seconds(10)))
 
         name.tap()
-        XCTAssertTrue(waitForKeyboard(in: app, timeout: 10))
+        XCTAssertTrue(app.waitForKeyboard(timeout: .seconds(10)))
         if UIDevice.current.userInterfaceIdiom == .pad {
-            XCTAssertTrue(dismissKeyboard(in: app, by: .hideKey(), timeout: 10))
+            XCTAssertTrue(app.dismissKeyboard(by: .hideKey(), timeout: .seconds(10)))
             name.tap()
-            XCTAssertTrue(waitForKeyboard(in: app, timeout: 10))
+            XCTAssertTrue(app.waitForKeyboard(timeout: .seconds(10)))
         } else {
             XCTExpectFailure {
-                XCTAssertFalse(dismissKeyboard(in: app, by: .hideKey(), timeout: 10))
+                XCTAssertFalse(app.dismissKeyboard(by: .hideKey(), timeout: .seconds(10)))
             } issueMatcher: { issue in
                 issue.compactDescription.contains("Found no single on-screen keyboard key labeled")
             }
-            XCTAssertTrue(isKeyboardShown(in: app), "An iPhone keyboard has no hide key.")
+            XCTAssertTrue(app.isKeyboardShown, "An iPhone keyboard has no hide key.")
+            XCTExpectFailure {
+                XCTAssertFalse(app.waitForKeyboardHidden(timeout: .milliseconds(300)))
+            } issueMatcher: { issue in
+                issue.compactDescription.contains("The keyboard was still on screen")
+            }
         }
 
         XCTExpectFailure {
-            XCTAssertFalse(dismissKeyboard(in: app, by: KeyboardDismissal { _ in false }, timeout: 10))
+            XCTAssertFalse(app.dismissKeyboard(by: KeyboardDismissal { _ in false }, timeout: .seconds(10)))
         } issueMatcher: { issue in
             issue.compactDescription.contains("The keyboard dismissal found nothing to press")
         }
@@ -68,7 +73,8 @@ final class KeyboardUITests: XCTestCase {
             app.buttons["done"].tap()
             return true
         }
-        XCTAssertTrue(dismissKeyboard(in: app, by: custom, timeout: 10))
+        XCTAssertTrue(app.dismissKeyboard(by: custom, timeout: .seconds(10)))
+        XCTAssertTrue(app.waitForKeyboardHidden(timeout: .seconds(1)))
     }
 
     /// The keyboard's keys with `identifier`, matched the way the return key dismissal finds them.

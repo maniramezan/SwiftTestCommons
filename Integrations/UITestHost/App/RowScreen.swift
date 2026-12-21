@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// A row of cells whose order follows the forced layout direction.
+/// A row of items whose order follows the forced layout direction.
 struct RowScreen: View {
     var body: some View {
         HStack(spacing: 12) {
-            ForEach(1...4, id: \.self) { day in
-                Text("\(day)")
+            ForEach(1...4, id: \.self) { item in
+                Text("\(item)")
                     .frame(width: 44, height: 44)
-                    .accessibilityIdentifier("day-\(day)")
+                    .accessibilityIdentifier("item-\(item)")
             }
         }
     }

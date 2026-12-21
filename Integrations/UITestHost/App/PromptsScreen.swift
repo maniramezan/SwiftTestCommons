@@ -1,7 +1,8 @@
+import Contacts
 import SwiftUI
 
-/// Alerts for the system-prompt helpers: one titled like a password prompt shortly after a tap,
-/// and an app-owned one the helpers must leave alone.
+/// Alerts for the system-prompt helpers: one titled like a password prompt shortly after a tap, an
+/// app-owned one the helpers must leave alone, and the system's own request for contacts.
 struct PromptsScreen: View {
     @State private var passwordPromptShown = false
     @State private var discardPromptShown = false
@@ -18,6 +19,13 @@ struct PromptsScreen: View {
             .accessibilityIdentifier("sign-in")
             Button("Discard") { discardPromptShown = true }
                 .accessibilityIdentifier("discard")
+            Button("Contacts") {
+                Task {
+                    let granted = (try? await CNContactStore().requestAccess(for: .contacts)) ?? false
+                    status = granted ? "Status: contacts allowed" : "Status: contacts denied"
+                }
+            }
+            .accessibilityIdentifier("contacts")
             Button("Continue") {}
                 .accessibilityIdentifier("continue")
             Text(status)
