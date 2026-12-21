@@ -12,9 +12,10 @@ final class DeviceUITests: XCTestCase {
         let appearance = app.staticTexts["appearance"]
         XCTAssertTrue(appearance.waitToExist(timeout: .seconds(10)))
         let before = appearance.label
-        XCUIDevice.shared.withAppearance(before == "dark" ? .light : .dark) {
-            _ = appearance.waitForLabel(.differs(from: before), timeout: .seconds(5))
+        let changed = XCUIDevice.shared.withAppearance(before == "dark" ? .light : .dark) {
+            appearance.satisfies(.label(.differs(from: before)), within: .seconds(5))
         }
+        XCTAssertTrue(changed, "The app did not follow the device's appearance.")
         XCTAssertTrue(appearance.waitForLabel(.equals(before), timeout: .seconds(5)))
     }
 
@@ -24,10 +25,11 @@ final class DeviceUITests: XCTestCase {
         let appearance = app.staticTexts["appearance"]
         XCTAssertTrue(appearance.waitToExist(timeout: .seconds(10)))
         let before = appearance.label
-        await XCUIDevice.shared.withAppearance(before == "dark" ? .light : .dark) {
+        let changed = await XCUIDevice.shared.withAppearance(before == "dark" ? .light : .dark) {
             await Task.yield()
-            _ = appearance.waitForLabel(.differs(from: before), timeout: .seconds(5))
+            return appearance.satisfies(.label(.differs(from: before)), within: .seconds(5))
         }
+        XCTAssertTrue(changed, "The app did not follow the device's appearance.")
         XCTAssertTrue(appearance.waitForLabel(.equals(before), timeout: .seconds(5)))
     }
 
