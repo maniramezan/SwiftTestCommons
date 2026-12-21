@@ -1,22 +1,30 @@
 # TestCommons
 
-Shared test helpers for Swift packages and tools.
+Shared test helpers for Swift packages, apps, and tools.
 
 | Product | Imports | Link it into |
 |---|---|---|
-| `TestCommons` | Foundation / conditional CoreGraphics / Synchronization | Anything, including shipping tools |
+| `TestCommons` | Foundation, Synchronization, and CoreGraphics where available | Anything, including shipping tools |
+| `TestCommonsUI` | SwiftUI with AppKit or UIKit | Test targets that render views |
 | `TestCommonsXCUI` | XCTest | UI test targets only |
-| `TestCommonsUI` | SwiftUI / AppKit or UIKit | Hosted-view test targets |
 
-Requires Swift 6 language mode. The core product also builds and tests on Linux.
+## Requirements
+
+The package needs a Swift 6.2 toolchain or later and builds in Swift 6 language mode. Your own targets
+may use another language mode. CI builds it with Xcode 26.6, and with Swift 6.2 on Linux.
 
 | Platform | Minimum | `TestCommons` | `TestCommonsUI` | `TestCommonsXCUI` |
 |---|---|---|---|---|
-| iOS, Mac Catalyst | 18 | ✓ | Offscreen and hosted | All helpers |
-| macOS | 15 | ✓ | Offscreen and hosted | All helpers except Dynamic Type launch arguments |
-| visionOS | 2 | ✓ | Offscreen and hosted | All helpers |
-| tvOS | 18 | ✓ | Offscreen and hosted | Waits, assertions, and launch configuration; no gesture helpers |
-| watchOS | 11 | ✓ | Offscreen only | Not available |
+| iOS, iPadOS | 18 | ✓ | Offscreen and hosted | ✓ |
+| Mac Catalyst | 18 | ✓ | Offscreen and hosted | ✓, except device orientation, backgrounding, and system prompt presets |
+| macOS | 15 | ✓ | Offscreen and hosted | ✓, except the software keyboard, device orientation, Dynamic Type, and other helpers for iOS features |
+| visionOS | 2 | ✓ | Offscreen and hosted | ✓, except device orientation, picker wheels, the scroll wheel, and system prompt presets |
+| tvOS | 18 | ✓ | Offscreen and hosted | Waits, assertions, launch configuration, and focus movement; no touch gestures |
+| watchOS | 11 | ✓ | Offscreen only | Builds, but no test here runs it; no text entry |
+| Linux | | ✓ | | |
+
+Hosted rendering on iOS, Mac Catalyst, tvOS, and visionOS needs a test target with a host app. Each
+symbol's documentation names the platforms it is missing on.
 
 ## Installation
 
@@ -24,256 +32,138 @@ Add the package, then depend on the products each target needs:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/maniramezan/SwiftTestCommons", .upToNextMinor(from: "0.5.0")),
+    .package(url: "https://github.com/maniramezan/SwiftTestCommons", .upToNextMinor(from: "0.9.0")),
 ],
 targets: [
     .testTarget(
         name: "AppTests",
         dependencies: [.product(name: "TestCommons", package: "SwiftTestCommons")]
     ),
-    .testTarget(
-        name: "AppUITests",
-        dependencies: [.product(name: "TestCommonsXCUI", package: "SwiftTestCommons")]
-    ),
 ]
 ```
 
 Use the latest [release](https://github.com/maniramezan/SwiftTestCommons/releases). Before 1.0, a minor
 release can contain breaking changes, so pin with `.upToNextMinor(from:)` rather than `from:`.
-Tags are bare SemVer (`0.5.0`), never `v0.5.0`.
 
-## Reading order and frame geometry
+## TestCommons
 
-`ReadingOrder` is pure frame geometry, so one implementation backs XCUITest, hosted-view tests,
-and device drivers:
+Script dependencies, stub HTTP traffic, control time, and wait for asynchronous state:
 
 ```swift
-ReadingOrder.follows(second, first, in: .rightToLeft)
-```
+import Foundation
+import Testing
+import TestCommons
 
-Rows are compared by vertical center, with an exclusive tolerance (default: one point).
-Empty or nonfinite frames and nonpositive or nonfinite tolerances never match.
-Horizontal order compares centers; it does not require frames to be disjoint.
-`firstAdjacentPair(in:successor:rowTolerance:)` checks keys in ascending order, skipping
-missing successors, row breaks, invalid frames, and successors that do not advance the key.
-
-In a UI test, pass `rowTolerance:` to use the same tolerance as the geometry helper:
-
-```swift
-XCTAssertReadingOrder(first: dayOne.frame, second: dayTwo.frame, direction: .rightToLeft, "Persian")
-```
-
-Check a whole row at once with `ReadingOrder.firstViolation(in:direction:rowTolerance:)`, or
-`XCTAssertReadingOrder(_:direction:)` in a UI test, which names the first offending index.
-
-`FrameGeometry` checks containment, overlap, horizontal and vertical gaps, and horizontal and
-vertical alignment using valid frames in one coordinate space. `ReadingOrder` uses the same
-validity checks.
-
-## Dependency spies
-
-`CallRecorder<Value: Sendable>` records arguments to asynchronous dependencies:
-
-```swift
-let recorder = CallRecorder<String>()
-await recorder.record("request")
-let arguments = await recorder.values()
-let lastArgument = await recorder.lastValue()
-```
-
-Await the operation under test before reading the recorder. Calls from concurrent tasks
-are ordered by arrival at the actor.
-
-`TestValueBox<Value: Sendable>` supports synchronous callbacks with `get()`, `set(_:)`,
-and atomic `withValue(_:)` updates:
-
-```swift
-let calls = TestValueBox(0)
-let callback: @Sendable () -> Void = {
-    calls.withValue { $0 += 1 }
+@Test func answersFromTheScript() async throws {
+    let url = try #require(URL(string: "https://api.example.test/items"))
+    try await withStubbedURLSession(outcomes: [.failure(URLError(.timedOut)), .json("[]")]) { stub in
+        await #expect(throws: URLError.self) { try await stub.session.data(from: url) }
+        let (body, _) = try await stub.session.data(from: url)
+        #expect(body == Data("[]".utf8))
+        #expect(stub.requestCount == 2)
+        #expect(stub.unexpectedRequests.isEmpty)
+    }
 }
-callback()
-```
 
-The mutation closure must not call back into the same box. A thrown error releases the lock;
-mutations made before the error remain. `TestError()` supplies a payload-free, equatable
-error for failure-path tests.
-
-## Test doubles
-
-`ScriptedResponder<Request, Response>` records requests and answers call *n* with scripted
-outcome *n*. `hold(call:)` suspends one call so in-flight state can be asserted; running out
-of outcomes throws `ScriptedResponder.Exhausted`, never a scripted error.
-
-```swift
-let responder = ScriptedResponder<String, Int>([.failure(TestError()), .success(42)])
-let fetch: @Sendable (String) async throws -> Int = { try await responder.respond(to: $0) }
-```
-
-`StubbedURLSession` answers one session's requests in process, from an asynchronous handler or a
-list of `StubResponse`s, and records them with bodies. Sessions are isolated, so parallel tests can
-stub independently, on Apple platforms and Linux. Await an `AsyncGate` or sleep on a `ManualClock`
-in the handler to hold a request in flight or add latency, and use `waitForRequests(_:)` to know it
-arrived. `StubResponse.json(encoding:)` encodes a model as the body. Keep the stub alive while its
-session is in use, and invalidate it when the test finishes:
-
-```swift
-let stub = try StubbedURLSession(responses: [.json(#"{"id":1}"#), .text("busy", statusCode: 503)])
-defer { stub.invalidate() }
-let client = APIClient(session: stub.session)
-```
-
-`ManualClock` is a `Clock` whose sleeps resume only when a test calls `advance(by:)` or
-`advance(to:)`. Wait with `waitForSleepers(_:)` before advancing, or drive a sleep loop with
-`advance(by:steps:)`, which waits for the sleeper before each step.
-
-`ScriptedValues` supplies deterministic sequences of dates, UUIDs, or any other sendable
-fixtures, with fail, repeat-last, and fallback exhaustion policies. Running out throws
-`ScriptedValues.Exhausted`, never `TestError`. Own mutable scripts in an actor or a
-`TestValueBox` when sharing them.
-
-## Async coordination
-
-`AsyncGate` is a cancellation-aware one-shot signal with multiple waiters. Use
-`waiterCount` to establish that work has suspended before opening it.
-
-`waitUntil` uses a monotonic deadline and throws `ObservationTimeout` carrying the last
-observation. Its closures run in the caller's isolation, so they can read main-actor state.
-Observation closures must return promptly and cooperate with cancellation. The count waits on
-`CallRecorder`, `ScriptedResponder`, `StubbedURLSession`, and `ManualClock` wake on each change
-instead of polling.
-
-```swift
-let count = try await waitUntil(timeout: .seconds(2)) { await model.count } matching: { $0 >= 3 }
-```
-
-`observeStream` consumes any sendable `AsyncSequence`, with both a time budget and an
-event budget. It returns collected events with a matched, finished,
-limit-reached, or timed-out outcome. Source errors and caller cancellation propagate.
-A count limit alone cannot prevent a stalled stream from hanging.
-
-## Isolated storage and fixtures
-
-Each temporary resource has a unique name so parallel tests cannot share state:
-
-```swift
-let directory = try TemporaryDirectory(prefix: "ImportTests")
-defer { try? directory.remove() }
-let file = try directory.write(Data("{}".utf8), named: "fixtures/empty.json")
-
-let preferences = try TemporaryUserDefaults()
-defer { preferences.remove() }
-preferences.defaults.set(true, forKey: "enabled")
-```
-
-Cleanup is explicit and repeatable. The preferences helper clears its own suite only;
-pass `preferences.defaults` to the code under test. `preferences.suiteName` lets another
-instance reopen the same suite for persistence tests.
-
-`FixtureDirectory` reads UTF-8 text or data from an explicit root or owning bundle.
-Relative paths escaping their resource root are rejected. `jsonRoundTrip` accepts
-caller-owned coders, and `fixtureEnvironment` builds independent dictionaries without
-mutating process-global environment variables.
-
-## Snapshot references
-
-`SnapshotReferenceDirectory` finds an existing `__Snapshots__/<test filename>/` directory
-beside the source file, then in explicitly supplied resource directories. This supports
-test runners whose compiled source paths no longer exist:
-
-```swift
-let references = SnapshotReferenceDirectory.resolve(
-    for: #filePath,
-    resourceDirectories: [testBundle.resourceURL].compactMap { $0 }
-)
-```
-
-Pass `references?.path` to your snapshot library's directory argument. A missing directory
-returns `nil`, so the snapshot library can apply its default recording location. Supply the
-owning test bundle instead of scanning all bundles to avoid filename collisions. Resource
-directories are searched in the supplied order; `directoryName:` customizes `__Snapshots__`.
-This helper does not depend on a snapshot library or choose recording/toolchain policy.
-
-## Rendering SwiftUI views
-
-`TestCommonsUI.ViewRendering.pngData(rendering:size:scale:)` renders SwiftUI content offscreen,
-with no window or host application, at a fixed scale (default 1) so the pixel size does not depend
-on the device. Fonts, antialiasing, and OS versions can still change pixels, so compare references
-made on the same OS, or use `RenderComparison` with a tolerance:
-
-```swift
-let png = ViewRendering.pngData(rendering: Text("Ready"), size: CGSize(width: 200, height: 100))
-```
-
-`HostedView` owns a real platform window for platform-backed controls and lazy containers. It
-renders PNG bytes, waits for stable frames, and compares against a caller-supplied blank reference.
-`HostedAppearance` forces dark mode, right-to-left layout, or a Dynamic Type size through platform
-traits, `init(_:fittingWidth:)` sizes the window to the content's height, and
-`withHostedView(_:size:_:)` closes the window when its closure returns:
-
-```swift
-let png = HostedView.withHostedView(
-    Text("Ready"), size: CGSize(width: 200, height: 100), scale: 2,
-    appearance: HostedAppearance(colorScheme: .dark, layoutDirection: .rightToLeft)
-) { hosted in
-    _ = hosted.waitForStableRender(timeout: .seconds(2))
-    return hosted.renderPNG()
+@Test func savesAfterADelay() async throws {
+    let clock = ManualClock()
+    let saves = CallRecorder<String>()
+    let work = Task {
+        try await clock.sleep(for: .seconds(30))
+        saves.record("draft")
+    }
+    try await clock.waitForSleepers(1)
+    clock.advance(by: .seconds(30))
+    #expect(try await saves.waitForCalls(1) == ["draft"])
+    try await work.value
 }
 ```
 
-On iOS, hosted rendering needs a test target with a host app; in hostless package tests it
-returns `nil` instead of blank bytes. Stable pixels do not establish content arrival.
-Serialize suites that pump the main run loop.
+| Task | Main API | Guide |
+|---|---|---|
+| Record calls and share state with callbacks | `CallRecorder`, `TestValueBox` | [Recording dependency calls](Sources/TestCommons/TestCommons.docc/RecordingDependencyCalls.md) |
+| Script results, HTTP responses, and time | `ScriptedResponder`, `StubbedURLSession`, `ManualClock`, `ImmediateClock` | [Faking dependencies and time](Sources/TestCommons/TestCommons.docc/FakingDependenciesAndTime.md) |
+| Wait for state and streams, or check that nothing happens | `waitUntil`, `expectStable`, `observeStream`, `AsyncGate` | [Observing asynchronous state](Sources/TestCommons/TestCommons.docc/ObservingAsynchronousState.md) |
+| Use scratch files and preferences | `withTemporaryDirectory`, `withTemporaryUserDefaults` | [Isolating temporary storage](Sources/TestCommons/TestCommons.docc/IsolatingTemporaryStorage.md) |
+| Read fixtures and script values | `FixtureDirectory`, `ScriptedValues`, `jsonRoundTrip` | [Loading fixtures](Sources/TestCommons/TestCommons.docc/LoadingFixtures.md) |
+| Check order, rows, overlap, and gaps | `ReadingOrder`, `FrameGeometry` | [Checking reading order](Sources/TestCommons/TestCommons.docc/CheckingReadingOrder.md) |
+| Locate stored snapshots | `SnapshotReferenceDirectory` | [Finding snapshot references](Sources/TestCommons/TestCommons.docc/FindingSnapshotReferences.md) |
 
-## UI tests
+## TestCommonsUI
 
-`TestCommonsXCUI` waits for existence, enabled state, hittability, absence, selection, focus,
-labels, values, and query counts.
-Call them from the main actor and pass your test's timeout:
-
-```swift
-TestCommonsXCUI.waitForEnabled(submitButton, timeout: 5)
-TestCommonsXCUI.waitForValue("ready", on: statusElement, timeout: 5, named: "Status")
-```
-
-Each reports an XCTest failure at the caller with the element's debug description and
-returns a discardable success flag. State waits require the element to exist as well as
-match the requested state, within one timeout budget. Label waits observe labels; value
-waits observe values. Qualify the helper with `TestCommonsXCUI` when a test target still
-has a local helper with the same name.
-
-`waitForExistence`, `waitForHittability`, and `waitForAbsence` also answer a system prompt
-that covers the app when a look fails, such as iOS's "Save Password?" sheet after a sign-in:
+Render SwiftUI views offscreen, or in a real window when platform controls and lazy containers must
+behave as they do in an app. Operations that can fail throw a `RenderingError`:
 
 ```swift
-TestCommonsXCUI.waitForHittability(continueButton, timeout: 10, answering: [.savePassword])
+import SwiftUI
+import Testing
+import TestCommonsUI
+
+@MainActor
+@Test func bannerLooksDifferentInDarkMode() throws {
+    let banner = Text("Offline").padding().background(.background)
+    let size = CGSize(width: 200, height: 40)
+    let light = try withHostedView(
+        banner, size: size, scale: 2, appearance: RenderAppearance(colorScheme: .light)
+    ) { hosted in
+        try hosted.waitForStableRender()
+    }
+    let dark = try withHostedView(
+        banner, size: size, scale: 2, appearance: RenderAppearance(colorScheme: .dark)
+    ) { hosted in
+        try hosted.waitForStableRender()
+    }
+    #expect(light != dark)
+}
 ```
 
-The answer is recorded as an activity with a screenshot, and the look restarts with the whole
-timeout. `waitAnsweringSystemPrompts(_:timeout:lookFirst:until:)` does the same for any
-condition, and `SystemPrompt` describes other prompts.
+| Task | Main API | Guide |
+|---|---|---|
+| Render offscreen or in a window | `ViewRendering`, `withHostedView`, `HostedView` | [Rendering SwiftUI views](Sources/TestCommonsUI/TestCommonsUI.docc/RenderingSwiftUIViews.md) |
+| Force dark mode, direction, or text size | `RenderAppearance` | [Forcing an appearance](Sources/TestCommonsUI/TestCommonsUI.docc/ForcingAnAppearance.md) |
+| Compare with a tolerance and show differences | `RenderedFrame`, `RenderComparison` | [Comparing renders](Sources/TestCommonsUI/TestCommonsUI.docc/ComparingRenders.md) |
+| Read where views were placed | `reportingTestFrame(_:)`, `reportedFrames()` | [Checking view frames](Sources/TestCommonsUI/TestCommonsUI.docc/CheckingViewFrames.md) |
+| Capture a view the test owns | `ViewRendering.waitForStableRender` | [Observing caller-owned views](Sources/TestCommonsUI/TestCommonsUI.docc/ObservingCallerOwnedViews.md) |
+| Tell a failed render from a wrong picture | `RenderingError` | [Handling rendering errors](Sources/TestCommonsUI/TestCommonsUI.docc/HandlingRenderingErrors.md) |
 
-`container.scrollUpUntilHittable(child, maxAttempts:)`, `scrollDownUntilHittable`,
-`scrollLeftUntilHittable`, and `scrollRightUntilHittable` perform bounded swipes and return
-whether the child exists and is hittable. They check after the final swipe and make no swipes
-for nonpositive budgets. Fast swipes fling, so pass `velocity: .slow` for small targets.
-Assert the returned flag when revealing the child is required for the next interaction.
+## TestCommonsXCUI
 
-`scrollVerticallyUntilHittable(_:maxAttempts:revealingAbove:in:)` and `scrollHorizontallyUntilHittable` use
-short drags inside the scroll container that owns the child, resolved from one accessibility
-snapshot per attempt. They drag toward a target whose frame is known, and reverse when content
-stops moving at the end of a lazy list. Pass `revealingAbove: true` to look above the viewport
-first, and `in: app` when the app was launched by bundle identifier.
+Waits and interactions are methods on XCTest's own types. Every timeout is a `Duration` you choose, and
+failures are reported at the caller:
 
-`attachDiagnostics` captures a screenshot and accessibility hierarchy with caller-chosen
-attachment lifetime. `configureLocale`, `configureLayoutDirection`, and
-`configureContentSizeCategory` replace earlier launch arguments of the same kind while preserving
-app flags. `uniqueHittableElement` reports ambiguous visible queries. `replaceText` supports plain
-fields exposing their actual string contents, treats a placeholder value as empty, deletes per
-Unicode scalar so joined scripts clear fully, and verifies the final value. Secure fields need a
-caller-owned interaction strategy. `textInput(in:timeout:)` returns the field a query names when the
-identifier also matches other elements, such as a search bar's magnifier image, and leaves any other
-ambiguous query to fail.
+```swift
+import TestCommonsXCUI
+import XCTest
+
+final class CheckoutUITests: XCTestCase {
+    @MainActor
+    func testPayingWithSavedAddress() {
+        let app = XCUIApplication()
+        app.configureLocale(language: "ar", locale: "ar_EG")
+        app.configureLayoutDirection(.rightToLeft)
+        app.launch()
+
+        app.textFields["email"].replaceText(with: "user@example.com", timeout: .seconds(10), named: "Email")
+        app.dismissKeyboard(by: .returnKey(), timeout: .seconds(5))
+        app.buttons.matching(identifier: "address").waitForSelectedCount(1, timeout: .seconds(5))
+
+        let pay = app.buttons["pay"]
+        app.scrollViews["checkout"].scrollToHittable(pay, revealing: .below, maxAttempts: 10, named: "Pay")
+        pay.tap()
+        app.staticTexts["status"].waitForLabel("Paid", timeout: .seconds(10), answering: [.savePassword])
+    }
+}
+```
+
+| Task | Main API | Guide |
+|---|---|---|
+| Wait for state, labels, counts, and selected counts | `wait(for:)`, `waitToBeHittable`, `waitForCount`, `waitForSelectedCount` | [Waiting for element state](Sources/TestCommonsXCUI/TestCommonsXCUI.docc/WaitingForElementState.md) |
+| Answer system sheets and permission alerts | `SystemPrompt`, `answering:` | [Answering system prompts](Sources/TestCommonsXCUI/TestCommonsXCUI.docc/AnsweringSystemPrompts.md) |
+| Scroll until an element is reachable | `scrollToHittable`, `scrollToEdge`, `pullToRefresh` | [Scrolling to elements](Sources/TestCommonsXCUI/TestCommonsXCUI.docc/ScrollingToElements.md) |
+| Type text, and show or dismiss the keyboard | `replaceText`, `replaceSecureText`, `waitForKeyboard`, `dismissKeyboard` | [Entering text](Sources/TestCommonsXCUI/TestCommonsXCUI.docc/EnteringText.md) |
+| Assert layout and audit accessibility | `XCTAssertReadingOrder`, `XCTAssertNoOverlap`, `XCTAssertAccessibilityAudit` | [Checking layout](Sources/TestCommonsXCUI/TestCommonsXCUI.docc/CheckingLayout.md) |
+| Set locale, text size, and environment | `configureLocale`, `configureContentSizeCategory`, `attachDiagnosticsIfFailed` | [Configuring UI test launches](Sources/TestCommonsXCUI/TestCommonsXCUI.docc/ConfiguringUITestLaunches.md) |
+| Relaunch, rotate, and set controls | `relaunch`, `withOrientation`, `setSwitch`, `adjustSlider` | [Driving the app and device](Sources/TestCommonsXCUI/TestCommonsXCUI.docc/DrivingTheAppAndDevice.md) |
 
 ## Related packages
 
@@ -291,55 +181,47 @@ platform requirements. It uses the sibling UserDefaultMacro checkout by default;
 swift test --package-path Integrations/ConsumerTests
 ```
 
-`Integrations/UITestHost` is a small iOS app whose UI tests exercise every `TestCommonsXCUI`
-helper against real SwiftUI screens, including lazy lists, a split layout, a carousel, delayed
-state, placeholder fields, and forced right-to-left layout. CI runs it on two simulators. The
-project is generated from `project.yml` with [XcodeGen](https://github.com/yonaskolb/XcodeGen)
-and checked in, so running it needs only Xcode:
+`Integrations/UITestHost` is a small iOS app that exercises `TestCommonsXCUI` against real SwiftUI
+screens: delayed state, lazy lists, a split layout, a carousel, text fields, showing and dismissing the
+software keyboard, match and selected counts, controls, system prompts, and forced right-to-left layout.
+Its `UITestHostUnitTests` target runs the `TestCommonsUI` hosted rendering tests, which need a host app.
+CI runs both on two simulators. The project is generated from `project.yml` with
+[XcodeGen](https://github.com/yonaskolb/XcodeGen) and checked in, so running it needs only Xcode:
 
 ```sh
 xcodebuild test -project Integrations/UITestHost/UITestHost.xcodeproj -scheme UITestHost \
   -destination 'platform=iOS Simulator,name=iPhone 17' \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
-  -parallel-testing-enabled YES -parallel-testing-worker-count 2
+  -parallel-testing-enabled YES -parallel-testing-worker-count 2 \
+  -parallelize-tests-among-destinations
 ```
+
+The last option shares the test classes among the simulators. Leave it out to run every test on each one.
 
 ## Documentation
 
-Each product has a DocC catalog with API references and usage guides, hosted on the Swift
-Package Index:
+The Swift Package Index hosts the API reference and guides for
+[TestCommons](https://swiftpackageindex.com/maniramezan/SwiftTestCommons/documentation/testcommons),
+[TestCommonsUI](https://swiftpackageindex.com/maniramezan/SwiftTestCommons/documentation/testcommonsui), and
+[TestCommonsXCUI](https://swiftpackageindex.com/maniramezan/SwiftTestCommons/documentation/testcommonsxcui).
+`.spi.yml` configures them; the sources live in `Sources/<Product>/<Product>.docc`.
 
-- [TestCommons](https://swiftpackageindex.com/maniramezan/SwiftTestCommons/documentation/testcommons):
-  geometry, dependency spies, test doubles, async observation, fixtures, isolated storage, and
-  snapshot reference resolution.
-- [TestCommonsUI](https://swiftpackageindex.com/maniramezan/SwiftTestCommons/documentation/testcommonsui):
-  offscreen and hosted rendering, appearance overrides, pixel comparison, and frame observation.
-- [TestCommonsXCUI](https://swiftpackageindex.com/maniramezan/SwiftTestCommons/documentation/testcommonsxcui):
-  element waits, bounded scrolling, launch configuration, layout assertions, and adapters that
-  preserve failure locations.
-
-The catalogs live under `Sources/<Product>/<Product>.docc` for local editing.
-
-With Xcode selected and its iOS Simulator SDK installed, build and validate all archives:
+With Xcode and its iOS Simulator SDK installed, build and check all archives:
 
 ```sh
 python3 Scripts/build-documentation.py
 ```
 
-The check treats DocC warnings as errors, requires documentation and Topics curation
-for every declared public API, checks parameter and return coverage, and type-checks
-each Swift guide example. Compiler-synthesized and inherited members are excluded
-from the declared-API coverage count. CI runs the same check.
+The check builds for iOS, with DocC warnings as errors, and for macOS, where links may fail only for API
+that differs between the platforms. Every declared public API needs documentation, parameter and return
+descriptions, and a place under a heading in a Topics section. Every Swift example in this file and the
+guides must type-check, except package manifest excerpts. CI runs the same check.
 
 Open a generated archive in Xcode:
 
 ```sh
 open .build/documentation/Build/Products/Debug-iphonesimulator/TestCommons.doccarchive
-open .build/documentation/Build/Products/Debug-iphonesimulator/TestCommonsUI.doccarchive
-open .build/documentation/Build/Products/Debug-iphonesimulator/TestCommonsXCUI.doccarchive
 ```
-
-`.spi.yml` configures hosted documentation on the [Swift Package Index](https://swiftpackageindex.com).
 
 ## Contributing
 
