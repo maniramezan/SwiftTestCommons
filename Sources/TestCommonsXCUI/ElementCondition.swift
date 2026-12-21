@@ -115,11 +115,13 @@
 
         /// The element exists and its value, as text, satisfies `match`.
         ///
-        /// A numeric value is compared by its decimal text. An element without a value never matches.
+        /// A numeric value is compared by its decimal text. A text field, secure field, search field,
+        /// or text view without a value reads as empty text, because the snapshot of an empty field
+        /// carries none. Any other element without a value never matches.
         /// - Parameter match: How the value is compared.
         /// - Returns: The condition.
         public static func value(_ match: TextMatch) -> ElementCondition {
-            attributes("value \(match)") { match.matches(textValue($0.value)) }
+            attributes("value \(match)") { match.matches(snapshotText($0)) }
         }
 
         /// The element exists and its title satisfies `match`.
@@ -208,6 +210,16 @@
         case let text as String: text
         case let number as NSNumber: number.stringValue
         default: nil
+        }
+    }
+
+    /// The value of a snapshot as text, where an empty text input may carry no value at all.
+    @MainActor
+    func snapshotText(_ snapshot: any XCUIElementSnapshot) -> String? {
+        if let text = textValue(snapshot.value) { return text }
+        switch snapshot.elementType {
+        case .textField, .secureTextField, .searchField, .textView: return ""
+        default: return nil
         }
     }
 

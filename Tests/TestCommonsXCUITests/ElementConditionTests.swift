@@ -64,6 +64,15 @@
             #expect(!ElementCondition.label("Value").holds(look))
         }
 
+        @Test(arguments: [
+            XCUIElement.ElementType.textField, .secureTextField, .searchField, .textView,
+        ])
+        func aTextInputWithoutAValueReadsAsEmpty(type: XCUIElement.ElementType) {
+            let field = FakeSnapshot { $0.elementType = type }
+            #expect(ElementCondition.value(.empty(placeholder: "Search")).holds(ElementLook(field)))
+            #expect(ElementCondition.value(.differs(from: "abc")).holds(ElementLook(field)))
+        }
+
         @Test func valuesAreComparedAsText() {
             #expect(ElementCondition.value("1").holds(ElementLook(FakeSnapshot { $0.value = 1 })))
             #expect(ElementCondition.value("0.5").holds(ElementLook(FakeSnapshot { $0.value = 0.5 })))

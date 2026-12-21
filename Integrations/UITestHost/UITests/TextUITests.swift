@@ -15,6 +15,7 @@ final class TextUITests: XCTestCase {
         XCTAssertTrue(search.replaceText(with: "abc", timeout: .seconds(10), named: "Search"))
         XCTAssertTrue(search.clearText(timeout: .seconds(10), named: "Search"))
         XCTAssertTrue(search.wait(for: .placeholder("Search"), timeout: .seconds(1)))
+        XCTAssertTrue(search.waitForValue(.empty(placeholder: "Search"), timeout: .seconds(1), named: "Search"))
     }
 
     @MainActor

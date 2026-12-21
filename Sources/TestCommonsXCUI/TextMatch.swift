@@ -122,7 +122,8 @@
 
         /// Matches empty text, or text equal to a field's placeholder.
         ///
-        /// A cleared text field commonly reports its placeholder as its value.
+        /// A cleared text field may report its placeholder, or no value, which
+        /// ``ElementCondition/value(_:)`` reads as empty text.
         /// - Parameter placeholder: The field's placeholder, which also counts as empty.
         /// - Returns: The match.
         public static func empty(placeholder: String? = nil) -> TextMatch {
