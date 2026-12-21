@@ -53,7 +53,7 @@ struct ManualClockTests {
     @Test func structuredSleepIsCancelledWhenObservationThrows() async throws {
         let clock = ManualClock()
         func observe() async throws {
-            async let sleeper: Void = clock.sleep(for: .seconds(30))
+            async let _: Void = clock.sleep(for: .seconds(30))
             try await clock.waitForSleepers(1)
             throw TestError()
         }
