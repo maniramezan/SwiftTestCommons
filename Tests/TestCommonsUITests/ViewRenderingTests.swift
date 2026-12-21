@@ -28,21 +28,43 @@
                 #expect(frame.pixelSize == CGSize(width: 21, height: 9))
             }
 
+            @Test func fittingWidthUsesTheIdealHeight() throws {
+                let content = Color.red.frame(height: 30)
+                let frame = try ViewRendering.renderedFrame(rendering: content, fittingWidth: 50, scale: 2)
+                #expect(frame.pixelSize == CGSize(width: 100, height: 60))
+                let png = try ViewRendering.pngData(rendering: content, fittingWidth: 50)
+                #expect(pngPixelSize(png) == CGSize(width: 50, height: 30))
+            }
+
+            @Test func contentWithoutAHeightCannotBeFitted() {
+                #expect(throws: RenderingError.invalidSize(CGSize(width: 50, height: 0))) {
+                    try ViewRendering.renderedFrame(rendering: Color.red.frame(height: 0), fittingWidth: 50)
+                }
+            }
+
             #if HOSTING_APPKIT
                 @Test func callerOwnedViewsRenderAndStabilize() throws {
                     let hosted = HostedView(Color.blue, size: CGSize(width: 24, height: 24))
                     defer { hosted.close() }
-                    let view: RenderableView = hosted.hosting
+                    let view: RenderableView = hosted.view
                     #expect(try ViewRendering.renderedFrame(of: view).pixelWidth >= 24)
                     #expect(
                         pngPixelSize(try ViewRendering.pngData(of: view, scale: 2)) == CGSize(width: 48, height: 48))
+                    let stable = try ViewRendering.waitForStableRender(view, scale: 2, timeout: .seconds(2))
+                    #expect(try stable == ViewRendering.renderedFrame(of: view, scale: 2))
                     #expect(
-                        ViewRendering.waitForStableRender(
-                            view, timeout: .seconds(2), minimumFrames: 2, requiredStableFrames: 2))
-                    #expect(
-                        ViewRendering.waitForStableRender(
-                            view, scale: 1, timeout: .seconds(2), minimumFrames: 2, requiredStableFrames: 2))
-                    #expect(!ViewRendering.waitForStableRender(view, timeout: .zero))
+                        try ViewRendering.waitForStableRender(view, scale: 1).pixelSize
+                            == CGSize(width: 24, height: 24))
+                    #expect(throws: RenderingError.unstable) {
+                        try ViewRendering.waitForStableRender(view, timeout: .zero)
+                    }
+                }
+
+                @Test func callerOwnedViewsStabilizeWhileSuspending() async throws {
+                    let hosted = HostedView(Color.blue, size: CGSize(width: 24, height: 24))
+                    defer { hosted.close() }
+                    let stable = try await ViewRendering.waitForStableRender(hosted.view, scale: 2)
+                    #expect(stable.pixelSize == CGSize(width: 48, height: 48))
                 }
 
                 @Test func emptyViewsReportTheirSize() {
@@ -58,7 +80,7 @@
                     let hosted = HostedView(Color.blue, size: CGSize(width: 24, height: 24))
                     defer { hosted.close() }
                     #expect(throws: RenderingError.notDrawn) {
-                        try ViewRendering.renderedFrame(of: hosted.hosting.view, scale: 1)
+                        try ViewRendering.renderedFrame(of: hosted.view, scale: 1)
                     }
                     #expect(throws: RenderingError.invalidSize(.zero)) {
                         try ViewRendering.pngData(of: UIView(frame: .zero))

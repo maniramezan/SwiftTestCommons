@@ -17,13 +17,18 @@
     /// ## Topics
     ///
     /// ### Rendering SwiftUI content offscreen
-    /// - ``renderedFrame(rendering:size:scale:)``
-    /// - ``pngData(rendering:size:scale:)``
+    /// - ``renderedFrame(rendering:size:scale:appearance:)``
+    /// - ``renderedFrame(rendering:fittingWidth:scale:appearance:)``
+    /// - ``pngData(rendering:size:scale:appearance:)``
+    /// - ``pngData(rendering:fittingWidth:scale:appearance:)``
     ///
     /// ### Rendering caller-owned platform views
     /// - ``renderedFrame(of:scale:)``
     /// - ``pngData(of:scale:)``
-    /// - ``waitForStableRender(_:scale:timeout:minimumFrames:requiredStableFrames:pollInterval:)``
+    ///
+    /// ### Waiting for a caller-owned view
+    /// - ``waitForStableRender(_:scale:timeout:minimumFrames:requiredStableFrames:pollInterval:)-683va``
+    /// - ``waitForStableRender(_:scale:timeout:minimumFrames:requiredStableFrames:pollInterval:)-34mza``
     @MainActor
     public enum ViewRendering {
         /// Renders SwiftUI content offscreen with `ImageRenderer`, without a window.
@@ -36,32 +41,82 @@
         ///   - size: The frame size in points.
         ///   - scale: The pixels-per-point factor; defaults to 1 so the pixel size does not
         ///     depend on the test device.
+        ///   - appearance: Overrides such as dark mode or right-to-left layout.
         /// - Returns: The rendered pixels.
         /// - Throws: ``RenderingError/captureFailed`` when SwiftUI produces no image.
         /// - Precondition: `size` and `scale` are finite and positive.
         public static func renderedFrame<Content: View>(
-            rendering content: Content, size: CGSize, scale: CGFloat = 1
+            rendering content: Content, size: CGSize, scale: CGFloat = 1,
+            appearance: RenderAppearance = RenderAppearance()
         ) throws(RenderingError) -> RenderedFrame {
             precondition(size.width.isFinite && size.height.isFinite && size.width > 0 && size.height > 0)
-            return try offscreenFrame(content.frame(width: size.width, height: size.height), scale: scale)
+            let root = RenderRoot(content: content, appearance: appearance)
+            return try offscreenFrame(root.frame(width: size.width, height: size.height), scale: scale)
+        }
+
+        /// Renders SwiftUI content offscreen at its ideal height for a fixed width.
+        ///
+        /// Has the same limits as ``renderedFrame(rendering:size:scale:appearance:)``.
+        /// - Parameters:
+        ///   - content: The view to render, including any required environment values.
+        ///   - width: The width in points.
+        ///   - scale: The pixels-per-point factor; defaults to 1 so the pixel size does not
+        ///     depend on the test device.
+        ///   - appearance: Overrides applied while measuring and rendering.
+        /// - Returns: The rendered pixels.
+        /// - Throws: ``RenderingError/invalidSize(_:)`` when the content has no finite, positive
+        ///   height at that width, or ``RenderingError/captureFailed`` when SwiftUI produces no image.
+        /// - Precondition: `width` and `scale` are finite and positive.
+        public static func renderedFrame<Content: View>(
+            rendering content: Content, fittingWidth width: CGFloat, scale: CGFloat = 1,
+            appearance: RenderAppearance = RenderAppearance()
+        ) throws(RenderingError) -> RenderedFrame {
+            precondition(width.isFinite && width > 0)
+            let root = RenderRoot(content: content, appearance: appearance)
+            return try offscreenFrame(
+                root.frame(width: width).fixedSize(horizontal: false, vertical: true), scale: scale)
         }
 
         /// Renders SwiftUI content offscreen and encodes it as a PNG.
         ///
-        /// Prefer ``renderedFrame(rendering:size:scale:)`` when the result is only compared.
+        /// Prefer ``renderedFrame(rendering:size:scale:appearance:)`` when the result is only compared.
         /// - Parameters:
         ///   - content: The view to render, including any required environment values.
         ///   - size: The frame size in points.
         ///   - scale: The pixels-per-point factor; defaults to 1 so the pixel size does not
         ///     depend on the test device.
+        ///   - appearance: Overrides such as dark mode or right-to-left layout.
         /// - Returns: PNG bytes.
         /// - Throws: ``RenderingError/captureFailed`` when SwiftUI produces no image, or
         ///   ``RenderingError/encodingFailed`` when it cannot be encoded.
         /// - Precondition: `size` and `scale` are finite and positive.
         public static func pngData<Content: View>(
-            rendering content: Content, size: CGSize, scale: CGFloat = 1
+            rendering content: Content, size: CGSize, scale: CGFloat = 1,
+            appearance: RenderAppearance = RenderAppearance()
         ) throws(RenderingError) -> Data {
-            try renderedFrame(rendering: content, size: size, scale: scale).pngData()
+            try renderedFrame(rendering: content, size: size, scale: scale, appearance: appearance).pngData()
+        }
+
+        /// Renders SwiftUI content offscreen at its ideal height for a fixed width, as a PNG.
+        ///
+        /// Prefer ``renderedFrame(rendering:fittingWidth:scale:appearance:)`` when the result is
+        /// only compared.
+        /// - Parameters:
+        ///   - content: The view to render, including any required environment values.
+        ///   - width: The width in points.
+        ///   - scale: The pixels-per-point factor; defaults to 1 so the pixel size does not
+        ///     depend on the test device.
+        ///   - appearance: Overrides applied while measuring and rendering.
+        /// - Returns: PNG bytes.
+        /// - Throws: The errors of ``renderedFrame(rendering:fittingWidth:scale:appearance:)``, or
+        ///   ``RenderingError/encodingFailed`` when the render cannot be encoded.
+        /// - Precondition: `width` and `scale` are finite and positive.
+        public static func pngData<Content: View>(
+            rendering content: Content, fittingWidth width: CGFloat, scale: CGFloat = 1,
+            appearance: RenderAppearance = RenderAppearance()
+        ) throws(RenderingError) -> Data {
+            try renderedFrame(rendering: content, fittingWidth: width, scale: scale, appearance: appearance)
+                .pngData()
         }
 
         /// Renders a view at the size SwiftUI gives it for an unspecified proposal.
@@ -139,28 +194,74 @@
                 try renderedFrame(of: view, scale: scale).pngData()
             }
 
-            /// Pumps the main run loop until consecutive nonnil rendered frames match.
+            /// Pumps the main run loop until consecutive renders of a caller-owned view match.
             ///
-            /// Frames are compared as raw pixels, without PNG encoding. Stable pixels may be
-            /// blank. Serialize tests that pump this run loop.
+            /// Stable pixels may be blank. Serialize tests that pump the run loop. The caller keeps
+            /// the main actor for the whole wait; call this from an `async` test to use the
+            /// overload that suspends instead.
             /// - Parameters:
             ///   - view: The caller-owned, attached platform view to observe.
-            ///   - scale: The finite, positive pixels-per-point factor for samples, or nil for
-            ///     the display's scale. A scale of 1 samples fastest.
-            ///   - timeout: The nonnegative monotonic time budget.
-            ///   - minimumFrames: The positive minimum number of samples.
-            ///   - requiredStableFrames: The positive consecutive identical-frame count.
-            ///   - pollInterval: The positive interval between samples.
-            /// - Returns: Whether pixels stabilized before the deadline.
+            ///   - scale: The pixels-per-point factor of the returned frame, or nil for the
+            ///     display's scale. Samples always use one pixel per point.
+            ///   - timeout: The time budget. The default suits local layout and rendering; pass
+            ///     your own for content that depends on slower work. A zero timeout takes one sample.
+            ///   - minimumFrames: The number of samples required before success.
+            ///   - requiredStableFrames: The number of consecutive identical frames required.
+            ///   - pollInterval: The interval between samples.
+            /// - Returns: The stable frame at `scale`.
+            /// - Throws: ``RenderingError/unstable`` when frames still changed at the deadline,
+            ///   or the error of the last sample when it could not be captured.
+            /// - Precondition: `scale` is nil or finite and positive, `timeout` is not negative, and
+            ///   the other values are positive.
+            @discardableResult
             public static func waitForStableRender(
                 _ view: RenderableView, scale: CGFloat? = nil, timeout: Duration = .seconds(5),
-                minimumFrames: Int = 8, requiredStableFrames: Int = 4,
+                minimumFrames: Int = 3, requiredStableFrames: Int = 3,
                 pollInterval: Duration = .seconds(1.0 / 60)
-            ) -> Bool {
-                observeStableFrames(
-                    timeout: timeout, minimumFrames: minimumFrames,
-                    requiredStableFrames: requiredStableFrames, pollInterval: pollInterval,
-                    render: { try? renderedFrame(of: view, scale: scale) })
+            ) throws(RenderingError) -> RenderedFrame {
+                let sample = try observeStableFrame(
+                    timing: StableFrameTiming(
+                        timeout: timeout, minimumFrames: minimumFrames,
+                        requiredStableFrames: requiredStableFrames, pollInterval: pollInterval)
+                ) { storage throws(RenderingError) in
+                    try capture(view, scale: 1, into: &storage)
+                }
+                return scale == 1 ? sample : try renderedFrame(of: view, scale: scale)
+            }
+
+            /// Suspends between samples until consecutive renders of a caller-owned view match.
+            ///
+            /// Behaves like the synchronous overload, except that the main actor stays free between
+            /// samples, so tasks and main-queue work that deliver content can run.
+            /// - Parameters:
+            ///   - view: The caller-owned, attached platform view to observe.
+            ///   - scale: The pixels-per-point factor of the returned frame, or nil for the
+            ///     display's scale. Samples always use one pixel per point.
+            ///   - timeout: The time budget. The default suits local layout and rendering; pass
+            ///     your own for content that depends on slower work. A zero timeout takes one sample.
+            ///   - minimumFrames: The number of samples required before success.
+            ///   - requiredStableFrames: The number of consecutive identical frames required.
+            ///   - pollInterval: The interval between samples.
+            /// - Returns: The stable frame at `scale`.
+            /// - Throws: ``RenderingError/unstable`` when frames still changed at the deadline,
+            ///   ``RenderingError/cancelled`` when the task is cancelled, or the error of the last
+            ///   sample when it could not be captured.
+            /// - Precondition: `scale` is nil or finite and positive, `timeout` is not negative, and
+            ///   the other values are positive.
+            @discardableResult
+            public static func waitForStableRender(
+                _ view: RenderableView, scale: CGFloat? = nil, timeout: Duration = .seconds(5),
+                minimumFrames: Int = 3, requiredStableFrames: Int = 3,
+                pollInterval: Duration = .seconds(1.0 / 60)
+            ) async throws(RenderingError) -> RenderedFrame {
+                let sample = try await observeStableFrame(
+                    timing: StableFrameTiming(
+                        timeout: timeout, minimumFrames: minimumFrames,
+                        requiredStableFrames: requiredStableFrames, pollInterval: pollInterval)
+                ) { storage throws(RenderingError) in
+                    try capture(view, scale: 1, into: &storage)
+                }
+                return scale == 1 ? sample : try renderedFrame(of: view, scale: scale)
             }
 
             /// Captures the view into `storage`, reusing its allocation when the size is unchanged.
