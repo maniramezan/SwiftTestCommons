@@ -36,4 +36,14 @@ struct RouteTableTests {
         #expect(StubbedURLSession.maximumConcurrentSessions == 64)
         #expect(StubbedURLSession.PoolExhausted() == StubbedURLSession.PoolExhausted())
     }
+
+    @Test func theLongestFreeRouteIsReusedFirst() {
+        var table = RouteTable(capacity: 3)
+        let owner = UUID()
+        #expect(table.acquire(owner: owner) { _ in .empty() } == 0)
+        table.release(0, owner: owner)
+        #expect(table.acquire(owner: owner) { _ in .empty() } == 1)
+        #expect(table.acquire(owner: owner) { _ in .empty() } == 2)
+        #expect(table.acquire(owner: owner) { _ in .empty() } == 0)
+    }
 }

@@ -85,6 +85,12 @@ class StubURLProtocol: URLProtocol {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
+        // URL loading can start a cancelled task after its session reported itself invalid, when
+        // another stub may own the route. Such a task must not be recorded there.
+        if let task, task.state != .running {
+            client?.urlProtocol(self, didFailWithError: URLError(.cancelled))
+            return
+        }
         guard let handler = Self.handler(for: type(of: self).slot) else {
             client?.urlProtocol(self, didFailWithError: URLError(.unsupportedURL))
             return
