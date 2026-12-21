@@ -136,8 +136,8 @@
         guard let first = frames.first else { return nil }
         let problems = frames.indices.filter { index in
             switch alignment {
-            case .column: !FrameGeometry.horizontallyAligned(first, frames[index], tolerance: tolerance)
-            case .row: !FrameGeometry.verticallyAligned(first, frames[index], tolerance: tolerance)
+            case .column: !FrameGeometry.sharesColumn(first, frames[index], tolerance: tolerance)
+            case .row: !FrameGeometry.sharesRow(first, frames[index], tolerance: tolerance)
             }
         }
         guard !problems.isEmpty else { return nil }
