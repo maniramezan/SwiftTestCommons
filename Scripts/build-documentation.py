@@ -198,16 +198,17 @@ def check_macos(log):
     # The checks above read the iOS archives, so API that exists on macOS alone would escape them.
     errors = [f"{path}: declared on macOS only, where documentation is not checked"
               for path in sorted(macos_paths.keys() - ios_paths.keys())]
-    expected = 0
+    # Xcode prints each warning twice, with different endings, so links are counted by location.
+    expected = set()
     pattern = rf"^({re.escape(str(ROOT))}/Sources/\S+?): (?:warning|error): (.*)$"
     for location, message in sorted(set(re.findall(pattern, log, re.MULTILINE))):
         if is_platform_difference(message, ios_paths, macos_paths):
-            expected += 1
+            expected.add(location)
         else:
             errors.append(f"{location}: {message}")
     if errors:
         raise SystemExit("macOS documentation problems:\n" + "\n".join(errors))
-    print(f"macOS: links resolve, except {expected} to API that differs from iOS")
+    print(f"macOS: links resolve, except {len(expected)} to API that differs from iOS")
 
 
 def swift_examples():
