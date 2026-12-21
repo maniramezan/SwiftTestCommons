@@ -1,41 +1,52 @@
-#if canImport(XCTest) && (os(macOS) || os(iOS) || os(tvOS) || os(visionOS))
+#if XCUI_AUTOMATION
     import Foundation
     import Testing
     import XCTest
 
     @testable import TestCommonsXCUI
 
+    @MainActor
     struct SystemPromptTests {
         private static func element(_ type: XCUIElement.ElementType, label: String) -> NSDictionary {
             ["elementType": type.rawValue, "label": label]
         }
 
-        @Test func aSheetOrAlertTitledWithAPrefixMatchesCaseInsensitively() {
-            let predicate = promptPredicate(titlePrefixes: ["Save Password"])
+        @Test func aSheetOrAlertWithAMatchingTitleMatches() {
+            let predicate = promptPredicate(titles: [.hasPrefix("Save Password", caseInsensitive: true)])
             #expect(predicate.evaluate(with: Self.element(.alert, label: "Save Password?")))
             #expect(predicate.evaluate(with: Self.element(.sheet, label: "save password for example.test?")))
-        }
-
-        @Test func otherElementsAndOtherTitlesNeverMatch() {
-            let predicate = promptPredicate(titlePrefixes: ["Save Password"])
             #expect(!predicate.evaluate(with: Self.element(.button, label: "Save Password")))
             #expect(!predicate.evaluate(with: Self.element(.alert, label: "Discard draft?")))
             #expect(!predicate.evaluate(with: Self.element(.alert, label: "Please Save Password")))
         }
 
-        @Test func withNoPrefixesNothingMatches() {
-            #expect(!promptPredicate(titlePrefixes: []).evaluate(with: Self.element(.alert, label: "Anything")))
-            #expect(!promptPredicate(titlePrefixes: [""]).evaluate(with: Self.element(.alert, label: "Anything")))
+        @Test func aTitleThatStartsWithTheAppsNameMatchesByAPartOfIt() {
+            let predicate = promptPredicate(titles: [.contains("access the camera", caseInsensitive: true)])
+            #expect(
+                predicate.evaluate(with: Self.element(.alert, label: "“ExampleApp” Would Like to Access the Camera")))
+            #expect(
+                !predicate.evaluate(
+                    with: Self.element(.alert, label: "“ExampleApp” Would Like to Access the Microphone")))
         }
 
-        @Test func theAppIsSearchedAndTheOwnerOnlyWhileItRuns() {
-            #expect(promptHosts(ownerRuns: true, onlyWhileOwnerRuns: false) == [.app, .owner])
-            #expect(promptHosts(ownerRuns: false, onlyWhileOwnerRuns: false) == [.app])
+        @Test func withNoTitlesNothingMatches() {
+            #expect(!promptPredicate(titles: []).evaluate(with: Self.element(.alert, label: "Anything")))
+            #expect(!promptPredicate(titles: [.hasPrefix("")]).evaluate(with: Self.element(.alert, label: "Anything")))
         }
 
-        @Test func aLookBeforeTheFirstWaitIsSkippedWhileTheOwnerIsNotRunning() {
-            #expect(promptHosts(ownerRuns: false, onlyWhileOwnerRuns: true).isEmpty)
-            #expect(promptHosts(ownerRuns: true, onlyWhileOwnerRuns: true) == [.app, .owner])
+        @Test func aPromptKeepsItsNameAndOwner() {
+            let prompt = SystemPrompt(name: "Fixture", ownerBundleIdentifier: "com.example.owner") { _ in true }
+            #expect(prompt.name == "Fixture")
+            #expect(prompt.ownerBundleIdentifier == "com.example.owner")
+            #expect(prompt.app == nil)
         }
+
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+            @Test func permissionAlertsBelongToTheHomeScreen() {
+                let prompt = SystemPrompt.permission(containing: "Camera", pressing: ["Allow"])
+                #expect(prompt.ownerBundleIdentifier == "com.apple.springboard")
+                #expect(prompt.name == "Permission: Camera")
+            }
+        #endif
     }
 #endif

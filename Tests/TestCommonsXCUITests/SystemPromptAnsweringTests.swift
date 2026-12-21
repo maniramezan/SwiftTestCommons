@@ -1,112 +1,130 @@
-#if canImport(XCTest) && (os(macOS) || os(iOS) || os(tvOS) || os(visionOS))
-    import Foundation
+#if XCUI_AUTOMATION
     import Testing
 
     @testable import TestCommonsXCUI
 
-    /// The slicing behind `waitAnsweringSystemPrompts`, with a scripted condition and answerer.
-    @MainActor
+    /// The slicing behind the waits that answer prompts, with a scripted condition and answerer.
     struct SystemPromptAnsweringTests {
         /// Records the slices the condition was given and the answer calls, in order.
-        @MainActor final class Script {
+        final class Script {
             var events: [String] = []
-            var conditionResults: [Bool]
-            var answerResults: [Bool]
+            let clock = SteppedClock()
+            /// The time at which the condition begins to hold.
+            var holdsAt: Duration?
+            /// The times at which prompts appear, each covering the condition until it is answered.
+            var prompts: [Duration] = []
+            var answerCost: Duration = .zero
 
-            init(conditions: [Bool], answers: [Bool] = []) {
-                conditionResults = conditions
-                answerResults = answers
-            }
-
-            func condition(_ slice: TimeInterval) -> Bool {
-                events.append("wait \(slice)")
-                return conditionResults.isEmpty ? false : conditionResults.removeFirst()
-            }
-
-            func answer(_ onlyWhileOwnerRuns: Bool) -> Bool {
-                events.append(onlyWhileOwnerRuns ? "answer if owner runs" : "answer")
-                return answerResults.isEmpty ? false : answerResults.removeFirst()
-            }
-
-            func run(timeout: TimeInterval, lookFirst: Bool = false) -> Bool {
+            func run(timeout: Duration, probe: Duration = .seconds(1), lookFirst: Bool = false) -> Bool {
                 waitAnswering(
-                    timeout: timeout, lookFirst: lookFirst, answer: { self.answer($0) },
-                    condition: { self.condition($0) })
+                    timeout: timeout, probeInterval: probe, lookFirst: lookFirst, clock: { self.clock.now },
+                    answer: { self.answer($0) }, condition: { self.condition($0) })
+            }
+
+            private func condition(_ slice: Duration) -> Bool {
+                events.append("wait \(slice.timeInterval)")
+                let end = clock.elapsed + slice
+                if let holdsAt {
+                    let moment = max(holdsAt, clock.elapsed)
+                    let isCovered = prompts.contains { $0 <= moment }
+                    if moment <= end, !isCovered { return true }
+                }
+                clock.advance(by: slice)
+                return false
+            }
+
+            private func answer(_ onlyWhileOwnerRuns: Bool) -> Bool {
+                clock.advance(by: answerCost)
+                guard let first = prompts.first, first <= clock.elapsed else {
+                    events.append(onlyWhileOwnerRuns ? "look first" : "look")
+                    return false
+                }
+                prompts.removeFirst()
+                events.append("answer")
+                return true
             }
         }
 
         @Test func aConditionThatHoldsAtOnceNeverLooksForAPrompt() {
-            let script = Script(conditions: [true])
-            #expect(script.run(timeout: 10))
-            #expect(script.events == ["wait 2.0"])
+            let script = Script()
+            script.holdsAt = .zero
+            #expect(script.run(timeout: .seconds(10)))
+            #expect(script.events == ["wait 1.0"])
         }
 
-        @Test func anAnsweredPromptGivesTheConditionTheWholeTimeoutAgain() {
-            let script = Script(conditions: [false, true], answers: [true])
-            #expect(script.run(timeout: 10))
-            #expect(script.events == ["wait 2.0", "answer", "wait 10.0"])
+        @Test func promptsAreLookedForAfterEachSliceUntilTheDeadline() {
+            let script = Script()
+            #expect(!script.run(timeout: .milliseconds(2500)))
+            #expect(script.events == ["wait 1.0", "look", "wait 1.0", "look", "wait 0.5", "look"])
+            #expect(script.clock.elapsed == .milliseconds(2500))
         }
 
-        @Test func anEarlyAnswerIsTheOnlyOneWhenTheConditionStillFails() {
-            let script = Script(conditions: [false, false], answers: [true])
-            #expect(!script.run(timeout: 10))
-            #expect(script.events == ["wait 2.0", "answer", "wait 10.0"])
+        @Test func aPromptThatAppearsLateIsAnsweredWithinAProbe() {
+            let script = Script()
+            script.prompts = [.milliseconds(3200)]
+            script.holdsAt = .milliseconds(3200)
+            #expect(script.run(timeout: .seconds(10)))
+            #expect(script.clock.elapsed == .seconds(4))
+            #expect(script.events.suffix(2) == ["answer", "wait 1.0"])
         }
 
-        @Test func withoutAPromptTheConditionGetsTheRestOfTheTimeout() {
-            let script = Script(conditions: [false, true], answers: [false])
-            #expect(script.run(timeout: 10))
-            #expect(script.events == ["wait 2.0", "answer", "wait 8.0"])
+        @Test func theFirstAnswerRestartsTheTimeoutAndLaterOnesDoNot() {
+            let script = Script()
+            script.prompts = [.zero, .seconds(1), .seconds(2)]
+            #expect(!script.run(timeout: .seconds(3)))
+            #expect(script.clock.elapsed == .seconds(4))
+            #expect(script.events.filter { $0 == "answer" }.count == 3)
         }
 
-        @Test func aPromptThatAppearsLateIsAnsweredOnceMore() {
-            let script = Script(conditions: [false, false, true], answers: [false, true])
-            #expect(script.run(timeout: 10))
-            #expect(script.events == ["wait 2.0", "answer", "wait 8.0", "answer", "wait 10.0"])
+        @Test func aPromptAnsweredAtTheDeadlineAfterTheRestartGetsOneMoreLook() {
+            let script = Script()
+            script.prompts = [.zero, .seconds(2)]
+            script.holdsAt = .seconds(2)
+            #expect(script.run(timeout: .seconds(1)))
+            #expect(script.events == ["wait 1.0", "answer", "wait 1.0", "answer", "wait 0.0"])
         }
 
-        @Test func anUnmetConditionFailsAfterTwoAnswerAttempts() {
-            let script = Script(conditions: [false, false], answers: [false, false])
-            #expect(!script.run(timeout: 10))
-            #expect(script.events == ["wait 2.0", "answer", "wait 8.0", "answer"])
+        @Test func aPromptThatKeepsReturningCannotHoldTheWaitUp() {
+            let script = Script()
+            script.prompts = Array(repeating: .zero, count: 100)
+            #expect(!script.run(timeout: .seconds(3)))
+            #expect(script.clock.elapsed == .seconds(4))
         }
 
-        @Test func waitsOfTwoSecondsOrLessHaveHadTheirBudgetAfterTheFirstLook() {
-            for timeout in [0.0, 1.5, 2.0] {
-                let script = Script(conditions: [false], answers: [false])
-                #expect(!script.run(timeout: timeout))
-                #expect(script.events == ["wait \(timeout)", "answer"])
+        @Test func aSlowPromptLookPastTheDeadlineStillLeavesALastLook() {
+            let script = Script()
+            script.answerCost = .seconds(5)
+            script.holdsAt = .seconds(4)
+            #expect(script.run(timeout: .seconds(3)))
+            #expect(script.events == ["wait 1.0", "look", "wait 0.0"])
+        }
+
+        @Test func lookingFirstAnswersBeforeTheFirstSliceAndKeepsTheWholeTimeout() {
+            let script = Script()
+            script.prompts = [.zero]
+            script.answerCost = .seconds(2)
+            #expect(!script.run(timeout: .seconds(1), lookFirst: true))
+            #expect(script.events == ["answer", "wait 1.0", "look"])
+            let without = Script()
+            #expect(!without.run(timeout: .seconds(1), lookFirst: true))
+            #expect(without.events == ["look first", "wait 1.0", "look"])
+        }
+
+        @Test func theProbeIntervalCanBeSet() {
+            let script = Script()
+            #expect(!script.run(timeout: .seconds(4), probe: .seconds(2)))
+            #expect(script.events == ["wait 2.0", "look", "wait 2.0", "look"])
+        }
+
+        @MainActor
+        @Test func withNoPromptsTheConditionGetsTheWholeTimeoutAtOnce() {
+            var slices: [Duration] = []
+            let met = waitAnswering([], timeout: .seconds(10), lookFirst: true, defaultApp: nil) {
+                slices.append($0)
+                return false
             }
-        }
-
-        @Test func aWaitJustOverTwoSecondsLooksAgainForTheRemainder() {
-            let script = Script(conditions: [false, false], answers: [false, false])
-            #expect(!script.run(timeout: 2.5))
-            #expect(script.events == ["wait 2.0", "answer", "wait 0.5", "answer"])
-        }
-
-        @Test func lookingFirstAnswersOnlyWhileTheOwnerRunsAndThenWaitsTheWholeTimeout() {
-            let script = Script(conditions: [true], answers: [true])
-            #expect(script.run(timeout: 10, lookFirst: true))
-            #expect(script.events == ["answer if owner runs", "wait 10.0"])
-        }
-
-        @Test func lookingFirstWithNoPromptKeepsTheShortFirstLook() {
-            let script = Script(conditions: [true], answers: [false])
-            #expect(script.run(timeout: 10, lookFirst: true))
-            #expect(script.events == ["answer if owner runs", "wait 2.0"])
-        }
-
-        @Test func lookingFirstThenFailingAnswersOnceMoreAtMost() {
-            let script = Script(conditions: [false, false], answers: [true, true])
-            #expect(!script.run(timeout: 10, lookFirst: true))
-            #expect(script.events == ["answer if owner runs", "wait 10.0", "answer", "wait 10.0"])
-        }
-
-        @Test func lookingFirstThenFailingWithoutAPromptStops() {
-            let script = Script(conditions: [false], answers: [true, false])
-            #expect(!script.run(timeout: 10, lookFirst: true))
-            #expect(script.events == ["answer if owner runs", "wait 10.0", "answer"])
+            #expect(!met)
+            #expect(slices == [.seconds(10)])
         }
     }
 #endif
