@@ -2,7 +2,7 @@ import Foundation
 
 /// An independently owned scratch directory.
 ///
-/// Prefer ``withTemporaryDirectory(prefix:_:)-sync``, which removes the directory for you and
+/// Prefer ``withTemporaryDirectory(prefix:_:)``, which removes the directory for you and
 /// reports cleanup errors. Create a value directly when its lifetime does not fit one scope,
 /// and end it with ``remove()``.
 ///

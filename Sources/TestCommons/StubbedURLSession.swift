@@ -15,7 +15,7 @@ import Foundation
 ///
 /// Inject ``session`` into the code under test, then inspect ``requests`` and assert that
 /// ``unexpectedRequests`` is empty. Each instance routes only its own requests, so parallel
-/// tests stub independently. Prefer ``withStubbedURLSession(outcomes:exhaustion:configuration:_:)``
+/// tests stub independently. Prefer ``withStubbedURLSession(outcomes:exhaustion:configuration:isolation:_:)``
 /// and its siblings, which end the stub for you.
 ///
 /// ### Lifetime

@@ -3,7 +3,7 @@ import Foundation
 /// A preferences suite owned by one test.
 ///
 /// Pass ``defaults`` to the code under test instead of mutating `UserDefaults.standard`. Prefer
-/// ``withTemporaryUserDefaults(values:_:)-sync``, which clears the suite for you. Create a value
+/// ``withTemporaryUserDefaults(values:_:)``, which clears the suite for you. Create a value
 /// directly when its lifetime does not fit one scope, and end it with ``remove()``.
 ///
 /// Available on every platform the package supports, including Linux.
