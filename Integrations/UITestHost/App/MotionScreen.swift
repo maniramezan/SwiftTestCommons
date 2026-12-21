@@ -28,6 +28,8 @@ struct MotionScreen: View {
                 Text("Restless")
                     .accessibilityIdentifier("restless")
                     .padding(.leading, CGFloat(tick % 200))
+                    // A fixed width keeps the travel from resizing the stack and moving the box with it.
+                    .frame(width: 320, alignment: .leading)
             }
             Text(moved ? "Status: moved" : "Status: still")
                 .accessibilityIdentifier("status")
