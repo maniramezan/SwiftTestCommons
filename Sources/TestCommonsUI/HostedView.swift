@@ -31,6 +31,7 @@
     /// - ``content``
     /// - ``view``
     /// - ``window``
+    /// - ``reportedFrames()``
     ///
     /// ### Rendering
     /// - ``render()``
@@ -172,6 +173,18 @@
                 window.rootViewController = nil
                 window.windowScene = nil
             #endif
+        }
+
+        /// The frames of the views marked with ``SwiftUICore/View/reportingTestFrame(_:)``.
+        ///
+        /// Performs layout first. Frames are in points from the top-left corner of the render, and
+        /// `x` grows to the right in both layout directions.
+        /// - Returns: The frames by the identifier each view was given; empty when no view reports.
+        /// - Throws: ``RenderingError/closed`` after ``close()``.
+        public func reportedFrames() throws(RenderingError) -> [AnyHashable: CGRect] {
+            guard !closed else { throw .closed }
+            layoutView()
+            return controller.rootView.reportedFrames.frames
         }
 
         /// Performs layout and captures the current frame at the configured scale.

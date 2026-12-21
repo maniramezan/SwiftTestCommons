@@ -42,6 +42,7 @@
                     #expect(throws: RenderingError.closed) { try hosted.renderPNG() }
                     #expect(throws: RenderingError.closed) { try hosted.rendersDifferently(from: reference) }
                     #expect(throws: RenderingError.closed) { try hosted.matches(reference) }
+                    #expect(throws: RenderingError.closed) { try hosted.reportedFrames() }
                     #expect(throws: RenderingError.closed) { try waitSynchronously(hosted) }
                     await #expect(throws: RenderingError.closed) { try await hosted.waitForStableRender() }
                 }
