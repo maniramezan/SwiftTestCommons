@@ -68,13 +68,17 @@
         /// - Throws: ``RenderingError/decodingFailed`` when the bytes are not a readable image.
         public init(imageData: Data) throws(RenderingError) {
             var storage: RenderedFrame?
-            guard let source = CGImageSourceCreateWithData(imageData as CFData, nil),
-                let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
-                Self.draw(image, into: &storage), let storage
-            else {
+            guard let image = Self.decodedImage(imageData), Self.draw(image, into: &storage), let storage else {
                 throw .decodingFailed
             }
             self = storage
+        }
+
+        /// Reads the first image in encoded bytes; ImageIO defers decompression until it is drawn.
+        static func decodedImage(_ imageData: Data) -> CGImage? {
+            CGImageSourceCreateWithData(imageData as CFData, nil).flatMap {
+                CGImageSourceCreateImageAtIndex($0, 0, nil)
+            }
         }
 
         /// Encodes the pixels as a PNG tagged with the sRGB color profile.

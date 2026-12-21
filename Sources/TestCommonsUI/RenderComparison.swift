@@ -17,6 +17,10 @@
     /// ### Comparing encoded images
     /// - ``differingPixelFraction(between:and:channelTolerance:)-(Data,_,_)``
     /// - ``matches(_:_:channelTolerance:maximumDifferingFraction:)-(Data,_,_,_)``
+    ///
+    /// ### Showing differences
+    /// - ``differenceImage(between:and:channelTolerance:)-(RenderedFrame,_,_)``
+    /// - ``differenceImage(between:and:channelTolerance:)-(Data,_,_)``
     public enum RenderComparison {
         /// The fraction of pixels that differ between two frames.
         /// - Parameters:
@@ -31,22 +35,7 @@
             guard first.pixelSize == second.pixelSize else {
                 throw .sizeMismatch(first: first.pixelSize, second: second.pixelSize)
             }
-            let tolerance = Int(channelTolerance)
-            var differing = 0
-            first.pixelData.withUnsafeBytes { lhs in
-                second.pixelData.withUnsafeBytes { rhs in
-                    var index = 0
-                    while index < lhs.count {
-                        for channel in 0..<4
-                        where abs(Int(lhs[index + channel]) - Int(rhs[index + channel])) > tolerance {
-                            differing += 1
-                            break
-                        }
-                        index += 4
-                    }
-                }
-            }
-            return Double(differing) / Double(first.pixelWidth * first.pixelHeight)
+            return fraction(differingPixelCount(first, second, channelTolerance: channelTolerance), of: first)
         }
 
         /// The fraction of pixels that differ between two encoded images.
@@ -63,7 +52,8 @@
         public static func differingPixelFraction(
             between first: Data, and second: Data, channelTolerance: UInt8 = 0
         ) throws(RenderingError) -> Double {
-            try differingPixelFraction(
+            guard try !isSameImage(first, second) else { return 0 }
+            return try differingPixelFraction(
                 between: RenderedFrame(imageData: first), and: RenderedFrame(imageData: second),
                 channelTolerance: channelTolerance)
         }
@@ -82,8 +72,15 @@
             maximumDifferingFraction: Double = 0
         ) throws(RenderingError) -> Bool {
             precondition(maximumDifferingFraction >= 0 && maximumDifferingFraction <= 1)
-            return try differingPixelFraction(between: first, and: second, channelTolerance: channelTolerance)
-                <= maximumDifferingFraction
+            guard first.pixelSize == second.pixelSize else {
+                throw .sizeMismatch(first: first.pixelSize, second: second.pixelSize)
+            }
+            // One pixel of slack keeps rounding here from deciding the result: a count above this
+            // limit is over the fraction, and the comparison below settles every other count.
+            let total = Double(first.pixelWidth * first.pixelHeight)
+            let limit = Int((maximumDifferingFraction * total).rounded(.up)) + 1
+            let differing = differingPixelCount(first, second, channelTolerance: channelTolerance, stoppingAbove: limit)
+            return fraction(differing, of: first) <= maximumDifferingFraction
         }
 
         /// Whether two encoded images match within the given tolerances.
@@ -99,9 +96,122 @@
         public static func matches(
             _ first: Data, _ second: Data, channelTolerance: UInt8 = 0, maximumDifferingFraction: Double = 0
         ) throws(RenderingError) -> Bool {
-            try matches(
+            precondition(maximumDifferingFraction >= 0 && maximumDifferingFraction <= 1)
+            guard try !isSameImage(first, second) else { return true }
+            return try matches(
                 RenderedFrame(imageData: first), RenderedFrame(imageData: second),
                 channelTolerance: channelTolerance, maximumDifferingFraction: maximumDifferingFraction)
+        }
+
+        /// An image that shows where two frames differ, to attach when a comparison fails.
+        ///
+        /// Differing pixels are opaque red. The rest is a faded grayscale copy of the first frame,
+        /// so the position of a difference stays recognizable.
+        /// - Parameters:
+        ///   - first: A rendered frame.
+        ///   - second: The frame to compare, at the same pixel size.
+        ///   - channelTolerance: The largest per-channel difference that still counts as equal.
+        /// - Returns: An opaque frame of the same pixel size; encode it with ``RenderedFrame/pngData()``.
+        /// - Throws: ``RenderingError/sizeMismatch(first:second:)`` when the pixel sizes differ.
+        public static func differenceImage(
+            between first: RenderedFrame, and second: RenderedFrame, channelTolerance: UInt8 = 0
+        ) throws(RenderingError) -> RenderedFrame {
+            guard first.pixelSize == second.pixelSize else {
+                throw .sizeMismatch(first: first.pixelSize, second: second.pixelSize)
+            }
+            let tolerance = PixelTolerance(channelTolerance)
+            var output = Data(count: first.pixelData.count)
+            output.withUnsafeMutableBytes { output in
+                first.pixelData.withUnsafeBytes { lhs in
+                    second.pixelData.withUnsafeBytes { rhs in
+                        var offset = 0
+                        while offset < lhs.count {
+                            let isDifferent = tolerance.isExceeded(
+                                between: lhs.loadUnaligned(fromByteOffset: offset, as: UInt32.self),
+                                and: rhs.loadUnaligned(fromByteOffset: offset, as: UInt32.self))
+                            let faded = fadedGray(lhs, at: offset)
+                            output[offset] = isDifferent ? 255 : faded
+                            output[offset + 1] = isDifferent ? 0 : faded
+                            output[offset + 2] = isDifferent ? 0 : faded
+                            output[offset + 3] = 255
+                            offset += RenderedFrame.bytesPerPixel
+                        }
+                    }
+                }
+            }
+            return RenderedFrame(pixelData: output, pixelWidth: first.pixelWidth, pixelHeight: first.pixelHeight)
+        }
+
+        /// An image that shows where two encoded images differ, to attach when a comparison fails.
+        ///
+        /// Draws the same picture as
+        /// ``differenceImage(between:and:channelTolerance:)-(RenderedFrame,_,_)``.
+        /// - Parameters:
+        ///   - first: PNG or other ImageIO-readable bytes.
+        ///   - second: The image to compare, at the same pixel size.
+        ///   - channelTolerance: The largest per-channel difference that still counts as equal.
+        /// - Returns: An opaque frame of the same pixel size; encode it with ``RenderedFrame/pngData()``.
+        /// - Throws: ``RenderingError/decodingFailed`` when either image cannot be decoded, or
+        ///   ``RenderingError/sizeMismatch(first:second:)`` when the pixel sizes differ.
+        public static func differenceImage(
+            between first: Data, and second: Data, channelTolerance: UInt8 = 0
+        ) throws(RenderingError) -> RenderedFrame {
+            try differenceImage(
+                between: RenderedFrame(imageData: first), and: RenderedFrame(imageData: second),
+                channelTolerance: channelTolerance)
+        }
+
+        /// Counts differing pixels in frames of equal size, skipping identical rows in bulk.
+        ///
+        /// Stops after the row in which the count passes `limit`.
+        private static func differingPixelCount(
+            _ first: RenderedFrame, _ second: RenderedFrame, channelTolerance: UInt8, stoppingAbove limit: Int = .max
+        ) -> Int {
+            guard first != second else { return 0 }
+            let tolerance = PixelTolerance(channelTolerance)
+            let bytesPerRow = first.pixelWidth * RenderedFrame.bytesPerPixel
+            var differing = 0
+            first.pixelData.withUnsafeBytes { lhs in
+                second.pixelData.withUnsafeBytes { rhs in
+                    guard let lhsStart = lhs.baseAddress, let rhsStart = rhs.baseAddress else { return }
+                    var row = 0
+                    while row < lhs.count && differing <= limit {
+                        let rowEnd = row &+ bytesPerRow
+                        if memcmp(lhsStart + row, rhsStart + row, bytesPerRow) != 0 {
+                            var offset = row
+                            while offset < rowEnd {
+                                let left = lhsStart.loadUnaligned(fromByteOffset: offset, as: UInt32.self)
+                                let right = rhsStart.loadUnaligned(fromByteOffset: offset, as: UInt32.self)
+                                if left != right && tolerance.isExceeded(between: left, and: right) {
+                                    differing &+= 1
+                                }
+                                offset &+= RenderedFrame.bytesPerPixel
+                            }
+                        }
+                        row = rowEnd
+                    }
+                }
+            }
+            return differing
+        }
+
+        private static func fraction(_ count: Int, of frame: RenderedFrame) -> Double {
+            Double(count) / Double(frame.pixelWidth * frame.pixelHeight)
+        }
+
+        /// Whether both arguments are the same bytes, which then need no pixel comparison.
+        /// - Throws: ``RenderingError/decodingFailed`` when those bytes are not a readable image.
+        private static func isSameImage(_ first: Data, _ second: Data) throws(RenderingError) -> Bool {
+            guard first == second else { return false }
+            guard RenderedFrame.decodedImage(first) != nil else { throw .decodingFailed }
+            return true
+        }
+
+        /// The pixel's gray level over white, moved most of the way to white.
+        private static func fadedGray(_ pixels: UnsafeRawBufferPointer, at offset: Int) -> UInt8 {
+            let sum = Int(pixels[offset]) + Int(pixels[offset + 1]) + Int(pixels[offset + 2])
+            let gray = min(255, sum / 3 + 255 - Int(pixels[offset + 3]))
+            return UInt8(255 - (255 - gray) / 4)
         }
     }
 #endif
