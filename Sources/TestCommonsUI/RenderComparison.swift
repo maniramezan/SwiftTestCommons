@@ -121,7 +121,7 @@
             }
             let tolerance = PixelTolerance(channelTolerance)
             var output = Data(count: first.pixelData.count)
-            output.withUnsafeMutableBytes { output in
+            output.withUnsafeMutableBytes { (output: UnsafeMutableRawBufferPointer) in
                 first.pixelData.withUnsafeBytes { lhs in
                     second.pixelData.withUnsafeBytes { rhs in
                         var offset = 0
