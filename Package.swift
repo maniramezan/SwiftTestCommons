@@ -4,7 +4,9 @@ import PackageDescription
 
 // Window hosting uses AppKit on macOS and UIKit elsewhere, including Mac Catalyst.
 // watchOS has neither, so only offscreen rendering is available there.
+// HOSTING marks code that needs a window on either framework; the other two pick the framework.
 let hostingSettings: [SwiftSetting] = [
+    .define("HOSTING", .when(platforms: [.macOS, .iOS, .tvOS, .visionOS, .macCatalyst])),
     .define("HOSTING_APPKIT", .when(platforms: [.macOS])),
     .define("HOSTING_UIKIT", .when(platforms: [.iOS, .tvOS, .visionOS, .macCatalyst])),
 ]
