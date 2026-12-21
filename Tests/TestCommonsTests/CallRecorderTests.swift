@@ -1,51 +1,57 @@
-import Foundation
 import Testing
 import TestCommons
 
 struct CallRecorderTests {
-    @Test
-    func recorderPreservesOrderAndSnapshots() async {
+    @Test func recorderPreservesOrderAndSnapshots() {
         let recorder = CallRecorder<String>()
-        #expect(await recorder.values() == [])
-        #expect(await recorder.lastValue() == nil)
-        await recorder.record("first")
-        let snapshot = await recorder.values()
-        await recorder.record("second")
+        #expect(recorder.calls.isEmpty)
+        #expect(recorder.lastCall == nil)
+        recorder.record("first")
+        let snapshot = recorder.calls
+        recorder.record("second")
         #expect(snapshot == ["first"])
-        #expect(await recorder.values() == ["first", "second"])
-        #expect(await recorder.lastValue() == "second")
+        #expect(recorder.calls == ["first", "second"])
+        #expect(recorder.callCount == 2)
+        #expect(recorder.lastCall == "second")
     }
 
-    @Test
-    func recorderRetainsEveryConcurrentCall() async {
+    @Test func synchronousCallbacksRecordInCallOrder() {
+        let recorder = CallRecorder<Int>()
+        let callback: @Sendable (Int) -> Void = { recorder.record($0) }
+        for value in 0..<100 { callback(value) }
+        #expect(recorder.calls == Array(0..<100))
+    }
+
+    @Test func recorderRetainsEveryConcurrentCall() async {
         let recorder = CallRecorder<Int>()
         await withTaskGroup(of: Void.self) { group in
             for value in 0..<100 {
-                group.addTask { await recorder.record(value) }
+                group.addTask { recorder.record(value) }
             }
         }
-        let values = await recorder.values()
-        #expect(values.count == 100)
-        #expect(values.sorted() == Array(0..<100))
+        #expect(recorder.calls.sorted() == Array(0..<100))
     }
 
-    @Test func recorderWaitsAndResets() async throws {
+    @Test func waitsReturnOnceEnoughCallsArrive() async throws {
         let recorder = CallRecorder<Int>()
-        let waiting = Task { try await recorder.waitForCalls(2) }
-        await recorder.record(1)
-        await recorder.record(2)
+        let waiting = Task { try await recorder.waitForCalls(2, timeout: .seconds(30)) }
+        recorder.record(1)
+        recorder.record(2)
         #expect(try await waiting.value == [1, 2])
-        await recorder.reset()
-        #expect(await recorder.count == 0)
+        await #expect(throws: ObservationTimeout(lastObservation: [1, 2])) {
+            try await recorder.waitForCalls(3, timeout: .milliseconds(10))
+        }
     }
 
-    @available(*, deprecated)
-    @Test func deprecatedCountWaitForwards() async throws {
-        let recorder = CallRecorder<Int>()
-        await recorder.record(1)
-        #expect(try await recorder.waitForCount(1, timeout: .seconds(2)) == [1])
-        await #expect(throws: ObservationTimeout<[Int]>.self) {
-            try await recorder.waitForCount(2, timeout: .milliseconds(10))
-        }
+    @Test func pendingWaitsObserveTheHistoryAfterAReset() async throws {
+        let recorder = CallRecorder<String>()
+        recorder.record("before")
+        let waiting = Task { try await recorder.waitForCalls(2, timeout: .seconds(30)) }
+        recorder.reset()
+        #expect(recorder.callCount == 0)
+        // One call before the reset and one after must not add up to two.
+        recorder.record("first")
+        recorder.record("second")
+        #expect(try await waiting.value == ["first", "second"])
     }
 }

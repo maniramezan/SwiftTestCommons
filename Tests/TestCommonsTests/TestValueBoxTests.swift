@@ -45,4 +45,15 @@ struct TestValueBoxTests {
         }
         #expect(box.get() == 10_000)
     }
+
+    @Test func waitsWakeWhenTheValueChanges() async throws {
+        let box = TestValueBox(0)
+        let waiting = Task { try await box.waitForValue(timeout: .seconds(30)) { $0 >= 2 } }
+        box.set(1)
+        box.withValue { $0 += 1 }
+        #expect(try await waiting.value == 2)
+        await #expect(throws: ObservationTimeout(lastObservation: 2)) {
+            try await box.waitForValue(timeout: .milliseconds(10)) { $0 > 2 }
+        }
+    }
 }
