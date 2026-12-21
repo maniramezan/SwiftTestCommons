@@ -1,12 +1,8 @@
 import Foundation
 
-#if canImport(FoundationNetworking)
-    import FoundationNetworking
-#endif
-
 /// Slot bookkeeping for stubbed sessions, kept separate from the global pool for testing.
 struct RouteTable {
-    typealias Handler = @Sendable (URLRequest) async throws -> StubResponse
+    typealias Handler = StubTraffic.Handler
     private struct Route {
         let owner: UUID
         let handler: Handler

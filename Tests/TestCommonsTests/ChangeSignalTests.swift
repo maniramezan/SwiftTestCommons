@@ -15,7 +15,7 @@ struct ChangeSignalTests {
         let signal = ChangeSignal()
         let observed = signal.generation
         let waiting = Task { try await signal.wait(since: observed, timeout: .seconds(5)) }
-        while signal.waiterCount == 0 { await Task.yield() }
+        try await waitUntil(timeout: .seconds(30)) { signal.waiterCount == 1 }
         signal.notify()
         #expect(try await waiting.value)
     }
@@ -30,7 +30,7 @@ struct ChangeSignalTests {
     @Test func cancellationRemovesTheWaiter() async throws {
         let signal = ChangeSignal()
         let waiting = Task { try await signal.wait(since: signal.generation, timeout: .seconds(30)) }
-        while signal.waiterCount == 0 { await Task.yield() }
+        try await waitUntil(timeout: .seconds(30)) { signal.waiterCount == 1 }
         waiting.cancel()
         await #expect(throws: CancellationError.self) { try await waiting.value }
         #expect(signal.waiterCount == 0)

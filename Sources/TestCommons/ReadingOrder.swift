@@ -8,6 +8,9 @@
 ///
 /// Everything here works on `CGRect`s, so the same check backs XCUITest, hosted-view tests, and
 /// tools that read frames off a device. Frames use screen coordinates: x grows to the right.
+/// Row tolerances are inclusive, as in ``FrameGeometry``.
+///
+/// Available on every platform the package supports, including Linux.
 ///
 /// ## Topics
 ///
@@ -22,26 +25,24 @@
 /// ### Selecting candidates
 /// - ``firstAdjacentPair(in:successor:rowTolerance:)``
 public enum ReadingOrder {
-    /// Frames whose vertical centers differ by less than this share a row.
+    /// Frames whose vertical centers differ by at most this many points share a row.
     public static let defaultRowTolerance: CGFloat = 1
 
     /// Whether `a` and `b` sit on the same row.
     ///
-    /// Frames must be finite and nonempty, and tolerance must be finite and positive.
-    /// The tolerance boundary is exclusive.
+    /// Equivalent to ``FrameGeometry/sharesRow(_:_:tolerance:)`` with ``defaultRowTolerance``
+    /// as the default. Frames must be finite and nonempty, and the tolerance finite and
+    /// nonnegative. The tolerance boundary is inclusive.
     ///
     /// - Parameters:
     ///   - a: A frame in the same screen-coordinate space as `b`.
     ///   - b: The other frame to compare.
-    ///   - tolerance: The exclusive maximum distance between vertical centers, in points.
-    /// - Returns: Whether both frames are usable and their vertical centers differ by less than `tolerance`.
+    ///   - tolerance: The inclusive maximum distance between vertical centers, in points.
+    /// - Returns: Whether both frames are usable and their vertical centers are at most `tolerance` apart.
     public static func sharesRow(
         _ a: CGRect, _ b: CGRect, tolerance: CGFloat = defaultRowTolerance
     ) -> Bool {
-        guard tolerance.isFinite, tolerance > 0, isUsable(a), isUsable(b) else {
-            return false
-        }
-        return abs(a.midY - b.midY) < tolerance
+        FrameGeometry.sharesRow(a, b, tolerance: tolerance)
     }
 
     /// Whether `second` comes after `first` when reading in `direction`.
@@ -55,7 +56,7 @@ public enum ReadingOrder {
     ///   - second: The frame expected to occur later in the reading direction.
     ///   - first: The frame expected to occur earlier, in the same coordinate space.
     ///   - direction: The horizontal direction to check.
-    ///   - rowTolerance: The exclusive vertical-center tolerance, in points.
+    ///   - rowTolerance: The inclusive vertical-center tolerance, in points.
     /// - Returns: Whether the frames share a row and `second` advances from `first` in `direction`.
     public static func follows(
         _ second: CGRect, _ first: CGRect, in direction: ReadingDirection,
@@ -72,8 +73,8 @@ public enum ReadingOrder {
 
     /// The first pair of consecutive keys, in ascending order, whose frames share a row.
     ///
-    /// Used to pick two neighbouring cells of a grid (for example consecutive day numbers) without
-    /// knowing where a week boundary falls.
+    /// Used to pick two neighbouring cells of a grid (for example consecutive cell indexes)
+    /// without knowing where a row wraps.
     /// Successors that do not advance the key are skipped.
     /// Missing successors, invalid frames, and row breaks are also skipped.
     /// This chooses a candidate pair; it does not validate its horizontal order.
@@ -83,7 +84,7 @@ public enum ReadingOrder {
     ///   - successor: Computes the next logical key. It must handle every supplied key,
     ///     including the terminal key, without overflow or other failures. Returning
     ///     the same key for a terminal value safely skips it.
-    ///   - rowTolerance: The exclusive vertical-center tolerance, in points.
+    ///   - rowTolerance: The inclusive vertical-center tolerance, in points.
     /// - Returns: The first matching pair of frames in key order, or `nil` if none matches.
     public static func firstAdjacentPair<Key: Comparable & Hashable>(
         in frames: [Key: CGRect], successor: (Key) -> Key,
@@ -103,14 +104,14 @@ public enum ReadingOrder {
 
     /// The index of the first frame that does not follow its predecessor in `direction`.
     ///
-    /// Checks a whole row in one call, such as the cells of a week or the items of a toolbar,
-    /// in their logical order. Each frame must share a row with the previous one and advance
+    /// Checks a whole row in one call, such as the items of a toolbar or the cells of a grid
+    /// row, in their logical order. Each frame must share a row with the previous one and advance
     /// strictly in `direction`. Fewer than two frames have no violation.
     ///
     /// - Parameters:
     ///   - frames: Frames in logical order, all in the same coordinate space.
     ///   - direction: The horizontal direction to check.
-    ///   - rowTolerance: The exclusive vertical-center tolerance, in points.
+    ///   - rowTolerance: The inclusive vertical-center tolerance, in points.
     /// - Returns: The index of the first offending frame (never zero), or `nil` when ordered.
     public static func firstViolation(
         in frames: [CGRect], direction: ReadingDirection, rowTolerance: CGFloat = defaultRowTolerance
@@ -119,6 +120,4 @@ public enum ReadingOrder {
             !follows(frames[index], frames[index - 1], in: direction, rowTolerance: rowTolerance)
         }
     }
-
-    private static func isUsable(_ frame: CGRect) -> Bool { FrameGeometry.isUsable(frame) }
 }

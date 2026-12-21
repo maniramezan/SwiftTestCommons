@@ -5,6 +5,8 @@ import Foundation
 /// Supply the owning test bundle's resource URL explicitly. Searching all bundles
 /// can select another target's references when test filenames collide.
 ///
+/// Available on every platform the package supports, including Linux.
+///
 /// ## Topics
 ///
 /// ### Resolving references

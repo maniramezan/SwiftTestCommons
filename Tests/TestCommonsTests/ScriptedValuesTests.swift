@@ -1,24 +1,37 @@
-import Foundation
 import Testing
 import TestCommons
 
 struct ScriptedValuesTests {
-    @Test func scriptsHaveExplicitExhaustion() throws {
-        var failing = ScriptedValues([1])
-        #expect(try failing.next() == 1)
-        let exhausted = #expect(throws: ScriptedValues<Int>.Exhausted.self) { try failing.next() }
-        #expect(exhausted?.consumedCount == 1)
-        var repeating = ScriptedValues([1, 2], exhaustion: .repeatLast)
-        #expect(repeating.remainingCount == 2)
-        #expect(try repeating.next() == 1)
-        #expect(try repeating.next() == 2)
-        #expect(repeating.remainingCount == 0)
-        #expect(try repeating.next() == 2)
-        #expect(repeating.remainingCount == 0)
-        var emptyRepeating = ScriptedValues<Int>([], exhaustion: .repeatLast)
-        let empty = #expect(throws: ScriptedValues<Int>.Exhausted.self) { try emptyRepeating.next() }
-        #expect(empty?.consumedCount == 0)
-        var fallback = ScriptedValues<Int>([], exhaustion: .fallback(3))
-        #expect(try fallback.next() == 3)
+    @Test func aScriptFailsAfterItsLastValueByDefault() throws {
+        var script = ScriptedValues([1])
+        #expect(try script.next() == 1)
+        #expect(throws: ScriptExhausted(scriptedCount: 1, callIndex: 1)) { try script.next() }
+        #expect(throws: ScriptExhausted(scriptedCount: 1, callIndex: 2)) { try script.next() }
+    }
+
+    @Test func repeatingKeepsTheLastValue() throws {
+        var script = ScriptedValues([1, 2], exhaustion: .repeatLast)
+        #expect(script.remainingCount == 2)
+        #expect(try script.next() == 1)
+        #expect(try script.next() == 2)
+        #expect(script.remainingCount == 0)
+        #expect(try script.next() == 2)
+        #expect(script.remainingCount == 0)
+        var empty = ScriptedValues<Int>([], exhaustion: .repeatLast)
+        #expect(throws: ScriptExhausted(scriptedCount: 0, callIndex: 0)) { try empty.next() }
+    }
+
+    @Test func aFallbackAnswersEveryLaterCall() throws {
+        var script = ScriptedValues<Int>([], exhaustion: .fallback(3))
+        #expect(try script.next() == 3)
+        #expect(try script.next() == 3)
+    }
+
+    @Test func appendedValuesExtendAnExhaustedScript() throws {
+        var script = ScriptedValues<Int>([])
+        #expect(throws: ScriptExhausted.self) { try script.next() }
+        script.append(5)
+        #expect(script.remainingCount == 1)
+        #expect(try script.next() == 5)
     }
 }

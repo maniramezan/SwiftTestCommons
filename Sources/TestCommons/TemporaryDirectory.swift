@@ -1,20 +1,29 @@
 import Foundation
 
-/// An independently owned scratch directory. Call `remove()` in a `defer` block.
+/// An independently owned scratch directory.
 ///
-/// Explicit cleanup lets callers observe errors and choose their own lifetime,
-/// including keeping the directory alive across asynchronous operations.
+/// Prefer ``withTemporaryDirectory(prefix:_:)``, which removes the directory for you and
+/// reports cleanup errors. Create a value directly when its lifetime does not fit one scope,
+/// and end it with ``remove()``.
+///
+/// Available on every platform the package supports, including Linux.
 ///
 /// ## Topics
 ///
-/// ### Managing a directory
+/// ### Creating a directory
 /// - ``init(prefix:)``
 /// - ``url``
+///
+/// ### Writing files
+/// - ``write(_:named:)-(Data,_)``
+/// - ``write(_:named:)-(String,_)``
+///
+/// ### Removing the directory
 /// - ``remove()``
-/// - ``write(_:named:)``
 public struct TemporaryDirectory: Sendable {
     /// The unique directory URL, created beneath the system temporary directory.
     public let url: URL
+    private let contained: ContainedRoot
 
     /// Creates an empty directory with a UUID name, optionally labeled for diagnostics.
     ///
@@ -34,21 +43,38 @@ public struct TemporaryDirectory: Sendable {
         }
         url = FileManager.default.temporaryDirectory.appendingPathComponent(name, isDirectory: true)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+        contained = ContainedRoot(url)
     }
 
-    /// Writes a fixture file beneath this scratch directory, creating parent folders.
+    /// Writes a file beneath this scratch directory, creating parent folders.
+    ///
+    /// An existing file is replaced. The write is not atomic: do not read the file concurrently.
     /// - Parameters:
-    ///   - data: The bytes to write atomically.
-    ///   - name: A relative filename; escaping the scratch directory is rejected.
-    /// - Returns: The new file URL.
+    ///   - data: The bytes to write.
+    ///   - name: A relative path; escaping the scratch directory is rejected.
+    /// - Returns: The file URL.
     /// - Throws: A file-system error or an invalid relative-path error.
+    @discardableResult
     public func write(_ data: Data, named name: String) throws -> URL {
-        guard let file = containedFileURL(name, in: url) else {
+        guard let file = contained.url(named: name) else {
             throw CocoaError(.fileWriteInvalidFileName)
         }
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try data.write(to: file, options: .atomic)
+        try data.write(to: file)
         return file
+    }
+
+    /// Writes UTF-8 text to a file beneath this scratch directory, creating parent folders.
+    ///
+    /// An existing file is replaced. The write is not atomic: do not read the file concurrently.
+    /// - Parameters:
+    ///   - text: The text to write.
+    ///   - name: A relative path; escaping the scratch directory is rejected.
+    /// - Returns: The file URL.
+    /// - Throws: A file-system error or an invalid relative-path error.
+    @discardableResult
+    public func write(_ text: String, named name: String) throws -> URL {
+        try write(Data(text.utf8), named: name)
     }
 
     /// Removes the directory and its contents. Already-removed directories are harmless.

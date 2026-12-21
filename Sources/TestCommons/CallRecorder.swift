@@ -1,44 +1,60 @@
-/// Records sendable values in the order calls reach the actor.
+import Synchronization
+
+/// Records sendable values in the order calls arrive.
 ///
-/// Await the operation under test before inspecting values. Concurrent callers
-/// have no guaranteed order until their calls are serialized by this actor.
+/// Recording is synchronous and thread-safe, so the same recorder works inside `async`
+/// dependencies, synchronous closures, and delegate callbacks without a task that could
+/// reorder calls. Concurrent callers have no guaranteed order among themselves.
+///
+/// ```swift
+/// let recorder = CallRecorder<String>()
+/// let onEvent: @Sendable (String) -> Void = { recorder.record($0) }
+/// ```
+///
+/// Available on every platform the package supports, including Linux.
 ///
 /// ## Topics
 ///
 /// ### Creating a recorder
 /// - ``init()``
 ///
-/// ### Recording and inspecting calls
+/// ### Recording calls
 /// - ``record(_:)``
-/// - ``values()``
-/// - ``lastValue()``
-/// - ``count``
-/// - ``waitForCalls(_:timeout:)``
 /// - ``reset()``
 ///
-/// ### Deprecated
-/// - ``waitForCount(_:timeout:)``
-public actor CallRecorder<Value: Sendable> {
-    private var recordedValues: [Value] = []
+/// ### Inspecting calls
+/// - ``calls``
+/// - ``callCount``
+/// - ``lastCall``
+/// - ``waitForCalls(_:timeout:)``
+public final class CallRecorder<Value: Sendable>: Sendable {
+    private let recorded = Mutex<[Value]>([])
     private let changes = ChangeSignal()
 
     /// Creates an empty recorder.
     public init() {}
 
-    /// Appends a value to the call history.
+    /// The recorded values in arrival order.
     ///
+    /// The array is a snapshot; later calls to ``record(_:)`` do not change it.
+    public var calls: [Value] { recorded.withLock { $0 } }
+
+    /// The number of recorded calls.
+    public var callCount: Int { recorded.withLock { $0.count } }
+
+    /// The most recently recorded value, or `nil` before the first call.
+    public var lastCall: Value? { recorded.withLock { $0.last } }
+
+    /// Appends a value to the call history.
     /// - Parameter value: The argument or event to record.
     public func record(_ value: Value) {
-        recordedValues.append(value)
+        recorded.withLock { $0.append(value) }
         changes.notify()
     }
 
-    /// The number of recorded calls.
-    public var count: Int { recordedValues.count }
-
-    /// Clears the current history; pending count waits observe the new history.
+    /// Clears the history. Pending ``waitForCalls(_:timeout:)`` calls observe the new history.
     public func reset() {
-        recordedValues.removeAll()
+        recorded.withLock { $0.removeAll() }
         changes.notify()
     }
 
@@ -46,39 +62,15 @@ public actor CallRecorder<Value: Sendable> {
     ///
     /// Wakes when a call is recorded rather than polling.
     /// - Parameters:
-    ///   - count: The nonnegative minimum call count.
-    ///   - timeout: The total monotonic wait budget.
+    ///   - count: The nonnegative minimum number of calls.
+    ///   - timeout: The real-time observation budget.
     /// - Returns: A snapshot containing at least `count` calls.
     /// - Throws: ``ObservationTimeout`` with the last history, or cancellation.
+    /// - Precondition: `count` and `timeout` are not negative.
+    @discardableResult
     public func waitForCalls(_ count: Int, timeout: Duration = .seconds(2)) async throws -> [Value] {
-        precondition(count >= 0)
+        precondition(count >= 0, "A call count cannot be negative")
         return try await changes.observe(
-            timeout: timeout, operation: { await self.values() }, matching: { $0.count >= count })
-    }
-
-    /// Waits for at least the requested number of calls and returns the history.
-    /// - Parameters:
-    ///   - count: The nonnegative minimum call count.
-    ///   - timeout: The total monotonic wait budget.
-    /// - Returns: A snapshot containing at least `count` calls.
-    /// - Throws: Cancellation or `ObservationTimeout` containing the last history.
-    @available(*, deprecated, renamed: "waitForCalls(_:timeout:)")
-    public func waitForCount(_ count: Int, timeout: Duration) async throws -> [Value] {
-        try await waitForCalls(count, timeout: timeout)
-    }
-
-    /// Returns a snapshot of all recorded values in arrival order.
-    ///
-    /// Later calls to ``record(_:)`` do not change a previously returned array.
-    /// - Returns: The call history, or an empty array before the first call.
-    public func values() -> [Value] {
-        recordedValues
-    }
-
-    /// Returns the most recently recorded value.
-    ///
-    /// - Returns: The last value, or `nil` when no calls have been recorded.
-    public func lastValue() -> Value? {
-        recordedValues.last
+            timeout: timeout, operation: { self.calls }, matching: { $0.count >= count })
     }
 }

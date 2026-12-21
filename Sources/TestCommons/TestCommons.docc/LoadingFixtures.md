@@ -6,7 +6,7 @@ Read bundled fixtures safely and supply deterministic values to code under test.
 
 ### Read files from an explicit root
 
-``FixtureDirectory`` reads data or UTF-8 text beneath one root. Pass the owning bundle
+``FixtureDirectory`` reads data, UTF-8 text, or decoded JSON beneath one root. Pass the owning bundle
 explicitly, typically `Bundle.module` in a package test, rather than searching every bundle.
 Paths that escape the root through `..` or symbolic links are rejected.
 
@@ -14,17 +14,25 @@ Paths that escape the root through `..` or symbolic links are rejected.
 import Foundation
 import TestCommons
 
-func loadUser(from bundle: Bundle) throws -> String {
+struct User: Decodable {
+    let name: String
+}
+
+func loadUser(from bundle: Bundle) throws -> User {
     let fixtures = try FixtureDirectory(bundle: bundle, subdirectory: "Fixtures")
-    return try fixtures.text(named: "users/first.json")
+    return try fixtures.json(User.self, named: "users/first.json")
 }
 ```
+
+Pass a configured decoder to ``FixtureDirectory/json(_:named:decoder:)`` for custom date or key
+strategies. ``FixtureDirectory/url(named:)`` returns a contained file URL for code that opens
+files itself.
 
 ### Script deterministic values
 
 ``ScriptedValues`` hands out a fixed sequence, such as dates or identifiers, and applies an
-explicit policy when the script runs out. Exhaustion throws ``ScriptedValues/Exhausted``,
-never an error you scripted, so an unexpected extra call cannot pass a failure test.
+``ExhaustionPolicy`` when the script runs out. By default an extra call throws
+``ScriptExhausted``, never an error you scripted, so it cannot pass a failure test.
 
 ```swift
 import Foundation
@@ -42,8 +50,8 @@ import TestCommons
 }
 ```
 
-`ScriptedValues` is a value type. When several callers share one script, own it in an actor
-or a ``TestValueBox`` and call `next()` inside ``TestValueBox/withValue(_:)``.
+``ScriptedValues`` is a value type. When several callers share one script, own it in an actor
+or a ``TestValueBox`` and call ``ScriptedValues/next()`` inside ``TestValueBox/withValue(_:)``.
 
 ### Round-trip codable values
 

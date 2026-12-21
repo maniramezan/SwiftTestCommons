@@ -27,7 +27,11 @@ struct RouteTableTests {
         table.release(0, owner: first)
         table.release(7, owner: third)
         let handler = try #require(table.handler(for: 0))
-        #expect(try await handler(URLRequest(url: url)) == .text("third"))
+        guard case .response(let response) = try await handler(URLRequest(url: url)) else {
+            Issue.record("Expected the response of the route's owner")
+            return
+        }
+        #expect(response == .text("third"))
         #expect(table.handler(for: -1) == nil)
         #expect(StubbedURLSession.maximumConcurrentSessions == 64)
         #expect(StubbedURLSession.PoolExhausted() == StubbedURLSession.PoolExhausted())

@@ -2,7 +2,10 @@ import Synchronization
 
 /// Synchronous, thread-safe storage for dependency spies and callback state.
 ///
-/// Values must be sendable so reading a reference cannot bypass its isolation.
+/// Values must be sendable so reading a reference cannot bypass its isolation. To keep a
+/// history of calls rather than one current value, use ``CallRecorder``.
+///
+/// Available on every platform the package supports, including Linux.
 ///
 /// ## Topics
 ///
@@ -13,11 +16,14 @@ import Synchronization
 /// - ``get()``
 /// - ``set(_:)``
 /// - ``withValue(_:)``
+///
+/// ### Waiting for state
+/// - ``waitForValue(timeout:matching:)``
 public final class TestValueBox<Value: Sendable>: Sendable {
     private let storage: Mutex<Value>
+    private let changes = ChangeSignal()
 
     /// Creates a box containing the initial value.
-    ///
     /// - Parameter value: The initial state to share between callbacks.
     public init(_ value: Value) {
         storage = Mutex(value)
@@ -33,10 +39,10 @@ public final class TestValueBox<Value: Sendable>: Sendable {
     }
 
     /// Replaces the stored value under the lock.
-    ///
     /// - Parameter value: The replacement state.
     public func set(_ value: Value) {
         storage.withLock { $0 = value }
+        changes.notify()
     }
 
     /// Reads and modifies the value in one critical section.
@@ -52,6 +58,24 @@ public final class TestValueBox<Value: Sendable>: Sendable {
     public func withValue<Result>(
         _ body: (inout Value) throws -> Result
     ) rethrows -> Result {
-        try storage.withLock { try body(&$0) }
+        // A throwing body may already have changed the value, so waiters always look again.
+        defer { changes.notify() }
+        return try storage.withLock { try body(&$0) }
+    }
+
+    /// Waits in real time until the value satisfies a predicate.
+    ///
+    /// Wakes when ``set(_:)`` or ``withValue(_:)`` runs rather than polling.
+    /// - Parameters:
+    ///   - timeout: The real-time observation budget.
+    ///   - predicate: Returns whether the value satisfies the condition.
+    /// - Returns: The first matching value observed.
+    /// - Throws: ``ObservationTimeout`` with the last value, or cancellation.
+    /// - Precondition: `timeout` is not negative.
+    @discardableResult
+    public func waitForValue(
+        timeout: Duration = .seconds(2), matching predicate: @Sendable (Value) -> Bool
+    ) async throws -> Value {
+        try await changes.observe(timeout: timeout, operation: { self.get() }, matching: predicate)
     }
 }

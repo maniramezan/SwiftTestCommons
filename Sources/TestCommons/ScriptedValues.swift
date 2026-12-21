@@ -1,73 +1,76 @@
 /// A deterministic sequence of values with an explicit exhaustion policy.
 ///
-/// Own this value in an actor or `TestValueBox` when shared between callers.
+/// This is a value type: own it in an actor or a ``TestValueBox`` when callers share it.
+///
+/// Available on every platform the package supports, including Linux.
 ///
 /// ## Topics
+///
+/// ### Creating a script
 /// - ``init(_:exhaustion:)``
+/// - ``append(_:)``
+/// - ``ExhaustionPolicy``
+///
+/// ### Consuming values
 /// - ``next()``
 /// - ``remainingCount``
-/// - ``Exhaustion``
-/// - ``Exhausted``
+/// - ``ScriptExhausted``
 public struct ScriptedValues<Value: Sendable>: Sendable {
-    /// Behavior after all supplied values have been consumed.
-    ///
-    /// ## Topics
-    /// - ``fail``
-    /// - ``repeatLast``
-    /// - ``fallback(_:)``
-    public enum Exhaustion: Sendable {
-        /// Throw ``ScriptedValues/Exhausted`` when exhausted.
-        case fail
-        /// Repeat the last supplied value; an empty script throws ``ScriptedValues/Exhausted``.
-        case repeatLast
-        /// Return the supplied fallback after exhaustion.
-        case fallback(Value)
-    }
-
-    /// Thrown when a script runs out of values and its policy supplies no replacement.
-    ///
-    /// Distinct from errors your test scripts or expects, such as `TestError`, so an
-    /// unexpected extra call cannot satisfy an expected failure.
-    ///
-    /// ## Topics
-    /// - ``consumedCount``
-    public struct Exhausted: Error, Equatable {
-        /// The number of values the script supplied before running out.
-        public let consumedCount: Int
-    }
-
-    private let values: [Value]
-    private let exhaustion: Exhaustion
+    private var values: [Value]
+    private let exhaustion: ExhaustionPolicy<Value>
     private var index = 0
+    private var callCount = 0
 
     /// Creates a script; an empty script is permitted.
     /// - Parameters:
     ///   - values: Values to consume in order.
     ///   - exhaustion: The behavior after the last value; defaults to failure.
-    public init(_ values: [Value], exhaustion: Exhaustion = .fail) {
+    public init(_ values: [Value], exhaustion: ExhaustionPolicy<Value> = .fail) {
         self.values = values
         self.exhaustion = exhaustion
     }
 
-    /// The number of original values that have not been consumed.
+    /// The number of scripted values that have not been consumed.
     public var remainingCount: Int { values.count - index }
+
+    /// Adds a value to the end of the script.
+    ///
+    /// A script that already ran out supplies the added value to the next call.
+    /// - Parameter value: The value to consume after the ones already scripted.
+    public mutating func append(_ value: Value) {
+        values.append(value)
+    }
 
     /// Consumes the next value or applies the exhaustion policy.
     /// - Returns: The next value, repeated last value, or fallback.
-    /// - Throws: ``Exhausted`` when exhausted without a usable replacement.
+    /// - Throws: ``ScriptExhausted`` when exhausted without a usable replacement.
     public mutating func next() throws -> Value {
-        if index < values.count {
-            defer { index += 1 }
-            return values[index]
+        defer { callCount += 1 }
+        return try next(callIndex: callCount)
+    }
+
+    /// Consumes the next value for a caller that numbers its own calls.
+    mutating func next(callIndex: Int) throws -> Value {
+        if let value = takeScripted() {
+            return value
         }
         switch exhaustion {
-        case .fail: throw Exhausted(consumedCount: values.count)
+        case .fallback(let value):
+            return value
         case .repeatLast:
-            guard let last = values.last else {
-                throw Exhausted(consumedCount: 0)
-            }
-            return last
-        case .fallback(let value): return value
+            if let last = values.last { return last }
+        case .fail:
+            break
         }
+        throw ScriptExhausted(scriptedCount: values.count, callIndex: callIndex)
+    }
+
+    /// Consumes the next scripted value without applying the exhaustion policy.
+    mutating func takeScripted() -> Value? {
+        guard index < values.count else {
+            return nil
+        }
+        defer { index += 1 }
+        return values[index]
     }
 }

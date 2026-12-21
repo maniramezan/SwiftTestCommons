@@ -1,6 +1,8 @@
 import Foundation
 
 /// Encodes and decodes a value with the caller's serialization policy.
+///
+/// Available on every platform the package supports, including Linux.
 /// - Parameters:
 ///   - value: The fixture to round-trip.
 ///   - encoder: The encoder, including caller-specific date and key strategies.
