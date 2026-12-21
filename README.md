@@ -198,6 +198,10 @@ xcodebuild test -project Integrations/UITestHost/UITestHost.xcodeproj -scheme UI
 
 The last option shares the test classes among the simulators. Leave it out to run every test on each one.
 
+A newly created simulator ignores the appearance tests' changes until its appearance has changed
+once. With the simulator booted, run `xcrun simctl ui <device> appearance dark`, then the same
+command with `light`.
+
 ## Documentation
 
 The Swift Package Index hosts the API reference and guides for

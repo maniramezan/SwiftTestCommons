@@ -110,6 +110,22 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$DERIVED_DATA"
 
+      # A fresh simulator ignores XCUIDevice's appearance changes until its appearance has changed
+      # once while booted. Writing the current value is not a change. Test clones copy that state.
+      - name: Initialize the simulators' appearance
+        if: ${{ !cancelled() }}
+        run: |
+          for name in 'iPhone 17' 'iPhone 17 Pro'; do
+            udid=$(xcrun simctl list devices available -j | jq -r --arg name "$name" '
+              [.devices | to_entries[] | select(.key | contains("SimRuntime.iOS-"))
+                | {version: (.key | split("iOS-")[1] | split("-") | map(tonumber)),
+                   udid: (.value[] | select(.name == $name) | .udid)}]
+              | sort_by(.version) | last | .udid')
+            xcrun simctl bootstatus "$udid" -b
+            xcrun simctl ui "$udid" appearance dark
+            xcrun simctl ui "$udid" appearance light
+          done
+
       # Runs the scheme's UI tests and its hosted rendering tests (UITestHostUnitTests). The
       # simulators share the test classes instead of each running all of them.
       - name: XCUI helpers and hosted rendering in the fixture app

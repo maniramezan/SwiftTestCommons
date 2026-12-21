@@ -12,6 +12,10 @@
         /// the ones after it. This restores it even when `body` throws. A test failure that stops the
         /// test, with `continueAfterFailure` off, skips the restoring.
         ///
+        /// A newly created simulator can report the change while its apps stay as they were. Change
+        /// its appearance once while it is booted, with `xcrun simctl ui <device> appearance dark`,
+        /// then again with `light`.
+        ///
         /// Unavailable on watchOS.
         /// - Parameters:
         ///   - appearance: The appearance to use, such as `.dark`.
@@ -32,6 +36,10 @@
         /// The appearance belongs to the device, not the app, so a test that leaves it changed affects
         /// the ones after it. This restores it even when `body` throws. A test failure that stops the
         /// test, with `continueAfterFailure` off, skips the restoring.
+        ///
+        /// A newly created simulator can report the change while its apps stay as they were. Change
+        /// its appearance once while it is booted, with `xcrun simctl ui <device> appearance dark`,
+        /// then again with `light`.
         ///
         /// Unavailable on watchOS.
         /// - Parameters:
