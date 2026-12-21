@@ -1,4 +1,4 @@
-#if os(macOS) || os(iOS) || os(visionOS)
+#if XCUI_GESTURES
     import Foundation
     import TestCommons
     import Testing
@@ -29,6 +29,18 @@
                 #expect(absolute.y < keyboard.minY)
                 #expect(absolute.x > container.minX)
             }
+        }
+
+        @Test(arguments: [
+            CGRect(x: 500, y: 100, width: 0, height: 0), CGRect(x: 0, y: 200, width: 956, height: 0), .zero, .null,
+            CGRect(x: 0, y: 440, width: 956, height: 190), CGRect(x: 0, y: 439.5, width: 956, height: 190),
+        ])
+        func aHiddenKeyboardDoesNotClipTheViewport(keyboard: CGRect) throws {
+            let clipped = try #require(
+                ScrollDrag(container: detail, window: window, keyboard: keyboard, target: nil))
+            let free = try #require(ScrollDrag(container: detail, window: window, keyboard: nil, target: nil))
+            #expect(clipped.start == free.start)
+            #expect(clipped.end == free.end)
         }
 
         @Test

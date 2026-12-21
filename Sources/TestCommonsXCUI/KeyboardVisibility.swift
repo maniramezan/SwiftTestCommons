@@ -1,4 +1,4 @@
-#if os(macOS) || os(iOS) || os(visionOS)
+#if XCUI_GESTURES
     import CoreGraphics
     import TestCommons
 
