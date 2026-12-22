@@ -26,10 +26,10 @@ SOURCES = ROOT / "Sources"
 # improve; never lower them to make a pull request pass.
 TARGET_THRESHOLDS = {
     "TestCommons": 99.0,
-    "TestCommonsUI": 95.0,
+    "TestCommonsUI": 98.0,
     # XCUIElement-driven waits need a UI-test host application; this floor covers the
     # pure logic extracted from them and keeps new untested code from lowering it.
-    "TestCommonsXCUI": 35.0,
+    "TestCommonsXCUI": 48.0,
 }
 # Targets added later must meet this floor until they get an explicit entry.
 DEFAULT_TARGET_THRESHOLD = 95.0

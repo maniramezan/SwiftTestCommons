@@ -92,11 +92,15 @@ jobs:
             exit 0
           fi
 
+          # Read the log first: `git log | grep -q` can fail under pipefail after a match, when grep
+          # exits before git has written everything.
+          subjects="$(git log "$range" --format='%s')"
+          messages="$(git log "$range" --format='%B')"
           breaking=false; feat=false; fix=false
-          if git log "$range" --format='%s' | grep -Eq '^[a-zA-Z]+(\([^)]+\))?!:'; then breaking=true; fi
-          if git log "$range" --format='%B' | grep -Eq 'BREAKING[ -]CHANGE'; then breaking=true; fi
-          if git log "$range" --format='%s' | grep -Eq '^feat(\([^)]+\))?!?:'; then feat=true; fi
-          if git log "$range" --format='%s' | grep -Eq '^(fix|perf)(\([^)]+\))?!?:'; then fix=true; fi
+          if grep -Eq '^[a-zA-Z]+(\([^)]+\))?!:' <<< "$subjects"; then breaking=true; fi
+          if grep -Eq 'BREAKING[ -]CHANGE' <<< "$messages"; then breaking=true; fi
+          if grep -Eq '^feat(\([^)]+\))?!?:' <<< "$subjects"; then feat=true; fi
+          if grep -Eq '^(fix|perf)(\([^)]+\))?!?:' <<< "$subjects"; then fix=true; fi
 
           bump="none"
           if [ "$major" -eq 0 ]; then

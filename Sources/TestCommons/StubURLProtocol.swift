@@ -30,15 +30,27 @@ class StubURLProtocol: URLProtocol {
     private static let routes = Mutex(RouteTable(capacity: pool.count))
     /// Notified whenever a route is released, so waiting sessions can claim it.
     static let releases = ChangeSignal()
+
+    /// Serializes delivery with `stopLoading`, so a stopped load never reaches the client.
+    ///
+    /// Recursive because a client callback may stop this load on the same thread.
+    private let delivery = NSRecursiveLock()
+    /// Whether loading was stopped. Guarded by `delivery`.
+    private var isStopped = false
+    /// The task answering this load.
     private let loading = Mutex<Task<Void, Never>?>(nil)
 
     /// Carries the protocol instance into its loading task.
     ///
     /// URLProtocol is not Sendable, but URL loading tolerates client callbacks from any
-    /// thread, and `stopLoading` cancels the task before the instance is released. A
-    /// `nonisolated(unsafe)` local is not enough: Swift 6.2 still rejects the capture.
+    /// thread, and `delivery` guards the mutable state. A `nonisolated(unsafe)` local is not
+    /// enough: Swift 6.2 still rejects the capture.
     private struct UncheckedInstance: @unchecked Sendable {
         let value: StubURLProtocol
+
+        func report(_ event: (any URLProtocolClient, StubURLProtocol) -> Void) {
+            value.report(event)
+        }
     }
 
     class var slot: Int { -1 }
@@ -73,72 +85,170 @@ class StubURLProtocol: URLProtocol {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
+        // URL loading can start a cancelled task after its session reported itself invalid, when
+        // another stub may own the route. Such a task must not be recorded there.
+        if let task, task.state != .running {
+            client?.urlProtocol(self, didFailWithError: URLError(.cancelled))
+            return
+        }
         guard let handler = Self.handler(for: type(of: self).slot) else {
             client?.urlProtocol(self, didFailWithError: URLError(.unsupportedURL))
             return
         }
-        let request = Self.recordable(request)
+        let recordable = Result { try Self.recordable(request) }
         let instance = UncheckedInstance(value: self)
-        let task = Task {
-            let outcome: Result<StubResponse, any Error>
-            do {
-                outcome = .success(try await handler(request))
-            } catch {
-                outcome = .failure(error)
-            }
-            guard !Task.isCancelled else { return }
-            instance.value.deliver(outcome, for: request)
-        }
+        // Naming the class avoids capturing the dynamic `Self`, which Swift 6.2 cannot check.
+        let task = Task { await StubURLProtocol.load(recordable, with: handler, for: instance) }
         loading.withLock { $0 = task }
     }
 
     override func stopLoading() {
-        loading.withLock { task in
-            task?.cancel()
-            task = nil
+        delivery.withLock { isStopped = true }
+        loading.withLock { $0.take() }?.cancel()
+    }
+
+    /// Answers a request and reports the outcome or failure to the client.
+    private static func load(
+        _ request: Result<URLRequest, any Error>, with handler: Handler, for instance: UncheckedInstance
+    ) async {
+        do {
+            let answer = try await answer(
+                try request.get(), followingRedirects: !clientSupportsRedirectsAndChunks, with: handler)
+            try await deliver(answer, to: instance)
+        } catch {
+            instance.report { $0.urlProtocol($1, didFailWithError: error) }
         }
     }
 
-    private func deliver(_ outcome: Result<StubResponse, any Error>, for request: URLRequest) {
-        switch outcome {
+    /// Reports an answer to the client, or throws the error that should fail the request.
+    private static func deliver(_ answer: Answer, to instance: UncheckedInstance) async throws {
+        switch answer.outcome {
         case .failure(let error):
-            client?.urlProtocol(self, didFailWithError: error)
-        case .success(let stub):
-            guard
-                let url = request.url,
-                let response = HTTPURLResponse(
-                    url: url, statusCode: stub.statusCode, httpVersion: "HTTP/1.1", headerFields: stub.headers)
-            else {
-                client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
-                return
+            throw error
+        case .response(let stub):
+            let response = try httpResponse(for: answer.request, statusCode: stub.statusCode, headers: stub.headers)
+            instance.report { $0.urlProtocol($1, didReceive: response, cacheStoragePolicy: .notAllowed) }
+            for chunk in clientSupportsRedirectsAndChunks ? stub.chunks : [stub.body] where !chunk.isEmpty {
+                instance.report { $0.urlProtocol($1, didLoad: chunk) }
             }
-            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-            if !stub.body.isEmpty {
-                client?.urlProtocol(self, didLoad: stub.body)
-            }
-            client?.urlProtocolDidFinishLoading(self)
+            instance.report { $0.urlProtocolDidFinishLoading($1) }
+        case .stream(let chunks, let contentType, let statusCode):
+            let response = try httpResponse(
+                for: answer.request, statusCode: statusCode, headers: ["Content-Type": contentType])
+            instance.report { $0.urlProtocol($1, didReceive: response, cacheStoragePolicy: .notAllowed) }
+            #if canImport(FoundationNetworking)
+                let body = try await chunks.reduce(into: Data()) { $0.append($1) }
+                instance.report { $0.urlProtocol($1, didLoad: body) }
+            #else
+                for try await chunk in chunks where !chunk.isEmpty {
+                    instance.report { $0.urlProtocol($1, didLoad: chunk) }
+                }
+            #endif
+            instance.report { $0.urlProtocolDidFinishLoading($1) }
+        case .redirect(let location, let statusCode):
+            let target = redirected(answer.request, to: location, statusCode: statusCode)
+            let response = try httpResponse(
+                for: answer.request, statusCode: statusCode, headers: ["Location": target.url?.absoluteString ?? ""])
+            instance.report { $0.urlProtocol($1, wasRedirectedTo: target, redirectResponse: response) }
+            // A session delegate that refuses the redirect receives the redirect response itself.
+            instance.report { $0.urlProtocol($1, didReceive: response, cacheStoragePolicy: .notAllowed) }
+            instance.report { $0.urlProtocolDidFinishLoading($1) }
         }
     }
 
-    static func recordable(_ request: URLRequest) -> URLRequest {
+    /// Calls the client unless loading was stopped, holding off `stopLoading` meanwhile.
+    private func report(_ event: (any URLProtocolClient, StubURLProtocol) -> Void) {
+        delivery.withLock {
+            guard !isStopped, let client else { return }
+            event(client, self)
+        }
+    }
+
+    /// An outcome and the request it answers, which differs from the original after a redirect.
+    struct Answer: Sendable {
+        let request: URLRequest
+        let outcome: StubOutcome
+    }
+
+    #if canImport(FoundationNetworking)
+        /// FoundationNetworking traps on a reported redirect and keeps only the last loaded chunk.
+        static let clientSupportsRedirectsAndChunks = false
+    #else
+        /// The URL loading system follows reported redirects and accepts a body in several chunks.
+        static let clientSupportsRedirectsAndChunks = true
+    #endif
+
+    /// The number of redirects followed for one request before failing.
+    static let maximumRedirects = 16
+
+    /// Asks the handler for an outcome, following redirects here when the client cannot.
+    static func answer(
+        _ original: URLRequest, followingRedirects: Bool, with handler: Handler
+    ) async throws -> Answer {
+        var request = original
+        for _ in 0...maximumRedirects {
+            let outcome = try await handler(request)
+            guard followingRedirects, case .redirect(let location, let statusCode) = outcome else {
+                return Answer(request: request, outcome: outcome)
+            }
+            try Task.checkCancellation()
+            request = redirected(request, to: location, statusCode: statusCode)
+        }
+        throw URLError(.httpTooManyRedirects)
+    }
+
+    /// The request that follows a redirect, with the method and body HTTP clients use.
+    static func redirected(_ request: URLRequest, to location: URL, statusCode: Int) -> URLRequest {
+        let url = URL(string: location.relativeString, relativeTo: location.baseURL ?? request.url) ?? location
+        var next = request
+        next.url = url.absoluteURL
+        let method = request.httpMethod ?? "GET"
+        if (statusCode == 303 && method != "HEAD") || ([301, 302].contains(statusCode) && method == "POST") {
+            next.httpMethod = "GET"
+            next.httpBody = nil
+            next.setValue(nil, forHTTPHeaderField: "Content-Length")
+            next.setValue(nil, forHTTPHeaderField: "Content-Type")
+        }
+        return next
+    }
+
+    static func httpResponse(
+        for request: URLRequest, statusCode: Int, headers: [String: String]
+    ) throws -> HTTPURLResponse {
+        guard
+            let url = request.url,
+            let response = HTTPURLResponse(
+                url: url, statusCode: statusCode, httpVersion: "HTTP/1.1", headerFields: headers)
+        else {
+            throw URLError(.badServerResponse)
+        }
+        return response
+    }
+
+    /// Copies a request, moving a streamed body into `httpBody` so it can be inspected.
+    static func recordable(_ request: URLRequest) throws -> URLRequest {
         var copy = request
         if copy.httpBody == nil, let stream = copy.httpBodyStream {
             copy.httpBodyStream = nil
-            copy.httpBody = read(stream)
+            copy.httpBody = try read(stream)
         }
         return copy
     }
 
-    static func read(_ stream: InputStream) -> Data {
+    /// Reads a stream to its end, failing instead of returning a truncated body.
+    static func read(_ stream: InputStream) throws -> Data {
         stream.open()
         defer { stream.close() }
         var data = Data()
         var buffer = [UInt8](repeating: 0, count: 4096)
         while true {
             let count = stream.read(&buffer, maxLength: buffer.count)
-            guard count > 0 else { break }
+            if count == 0 { return data }
+            guard count > 0 else {
+                let cause = stream.streamError.map { [NSUnderlyingErrorKey: $0] } ?? [:]
+                throw URLError(.requestBodyStreamExhausted, userInfo: cause)
+            }
             data.append(buffer, count: count)
         }
-        return data
     }
 }

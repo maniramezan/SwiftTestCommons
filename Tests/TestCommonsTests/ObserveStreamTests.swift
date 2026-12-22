@@ -1,15 +1,42 @@
 import Foundation
 import Testing
-import TestCommons
+
+@testable import TestCommons
 
 struct ObserveStreamTests {
     @Test func streamDeadlineReturnsPartialValues() async throws {
-        let (stream, continuation) = AsyncStream<Int>.makeStream()
-        defer { continuation.finish() }
-        continuation.yield(1)
-        let result = try await observeStream(stream, maxCount: 2, timeout: .milliseconds(50))
-        #expect(result.values == [1])
-        #expect(result.end == .timedOut)
+        let clock = ManualClock()
+        let consumedFirst = AsyncGate()
+        let produced = TestValueBox(0)
+        // Yields one value, then stalls until the observation cancels it.
+        let stream = AsyncStream<Int> {
+            let count = produced.withValue { count in
+                count += 1
+                return count
+            }
+            if count == 1 { return 1 }
+            consumedFirst.open()
+            try? await Task.sleep(for: .seconds(3600))
+            return nil
+        }
+        let observing = Task {
+            try await observeStream(stream, on: clock, maxCount: 2, timeout: .seconds(1), until: { _ in false })
+        }
+        // The consumer asks for a second value only after it collected the first.
+        try await consumedFirst.wait()
+        try await clock.waitForSleepers(1)
+        clock.advance(by: .seconds(1))
+        let result = try await observing.value
+        #expect(result == StreamObservation(values: [1], end: .timedOut))
+    }
+
+    @Test func observationsCompareByValuesAndEnd() {
+        let observation = StreamObservation(values: [1, 2], end: .matched)
+        #expect(observation == StreamObservation(values: [1, 2], end: .matched))
+        #expect(observation != StreamObservation(values: [1, 2], end: .limitReached))
+        #expect(observation != StreamObservation(values: [1], end: .matched))
+        #expect(Set([observation, observation]).count == 1)
+        #expect(StreamObservation<Int>.End.allCases == [.matched, .limitReached, .finished, .timedOut])
     }
 
     @Test func anySendableSequenceCanBeObserved() async throws {

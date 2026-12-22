@@ -1,132 +1,127 @@
-#if os(macOS) || os(iOS) || os(tvOS) || os(visionOS)
+#if XCUI_AUTOMATION
     import Foundation
     import Testing
+    import XCTest
 
     @testable import TestCommonsXCUI
 
+    @MainActor
     struct ElementConditionTests {
-        @Test(arguments: [true, false])
-        func existenceIsExists(exists: Bool) {
-            let attributes: NSDictionary = ["exists": exists]
-            #expect(ElementCondition.exists.predicate.evaluate(with: attributes) == exists)
+        private let missing = ElementLook(nil)
+
+        @Test func existenceAndAbsenceAreOpposites() {
+            let present = ElementLook(FakeSnapshot())
+            #expect(ElementCondition.exists.holds(present))
+            #expect(!ElementCondition.absent.holds(present))
+            #expect(!ElementCondition.exists.holds(missing))
+            #expect(ElementCondition.absent.holds(missing))
         }
 
         @Test(arguments: [true, false])
-        func absenceIsNonExistence(exists: Bool) {
-            let attributes: NSDictionary = ["exists": exists]
-            #expect(ElementCondition.absent.predicate.evaluate(with: attributes) == !exists)
+        func statesAndTheirOppositesReadTheAttribute(state: Bool) {
+            let look = ElementLook(
+                FakeSnapshot {
+                    $0.isEnabled = state
+                    $0.isSelected = state
+                    $0.hasFocus = state
+                }, isHittable: state)
+            #expect(ElementCondition.enabled.holds(look) == state)
+            #expect(ElementCondition.disabled.holds(look) == !state)
+            #expect(ElementCondition.selected.holds(look) == state)
+            #expect(ElementCondition.unselected.holds(look) == !state)
+            #expect(ElementCondition.focused.holds(look) == state)
+            #expect(ElementCondition.unfocused.holds(look) == !state)
+            #expect(ElementCondition.hittable.holds(look) == state)
+            #expect(ElementCondition.notHittable.holds(look) == !state)
+        }
+
+        @Test func aMissingElementMeetsNoStateButNotHittableAndNegatedOnes() {
+            let states: [ElementCondition] = [
+                .enabled, .disabled, .hittable, .selected, .unselected, .focused, .unfocused,
+                .label(.differs(from: "x")),
+                .value(.empty()), .title(""), .placeholder(""), .elementType(.button),
+                .matching("is anything") { _ in true },
+            ]
+            for state in states {
+                #expect(!state.holds(missing), "\(state)")
+                #expect(state.negated.holds(missing), "\(state)")
+            }
+            #expect(ElementCondition.notHittable.holds(missing))
+        }
+
+        @Test func textConditionsReadTheirOwnAttribute() {
+            let look = ElementLook(
+                FakeSnapshot {
+                    $0.label = "Label"
+                    $0.value = "Value"
+                    $0.title = "Title"
+                    $0.placeholderValue = "Placeholder"
+                })
+            #expect(ElementCondition.label("Label").holds(look))
+            #expect(ElementCondition.value("Value").holds(look))
+            #expect(ElementCondition.title("Title").holds(look))
+            #expect(ElementCondition.placeholder("Placeholder").holds(look))
+            #expect(!ElementCondition.label("Value").holds(look))
         }
 
         @Test(arguments: [
-            CGRect?.none, .zero, CGRect(x: 10, y: 10, width: 0, height: 44), .infinite, .null,
-            CGRect(x: CGFloat.nan, y: 0, width: 80, height: 44),
+            XCUIElement.ElementType.textField, .secureTextField, .searchField, .textView,
         ])
-        func hittabilityIsNotAskedWithoutAUsableFrame(frame: CGRect?) {
-            var asked = false
-            let hittable = ElementCondition.isHittable(frame: frame) {
-                asked = true
-                return true
-            }
-            #expect(!hittable)
-            #expect(!asked)
+        func aTextInputWithoutAValueReadsAsEmpty(type: XCUIElement.ElementType) {
+            let field = FakeSnapshot { $0.elementType = type }
+            #expect(ElementCondition.value(.empty(placeholder: "Search")).holds(ElementLook(field)))
+            #expect(ElementCondition.value(.differs(from: "abc")).holds(ElementLook(field)))
         }
 
-        @Test(arguments: [true, false])
-        func hittabilityIsAskedForAUsableFrame(hittable: Bool) {
-            var asked = false
-            let result = ElementCondition.isHittable(frame: CGRect(x: 0, y: 0, width: 80, height: 44)) {
-                asked = true
-                return hittable
-            }
-            #expect(result == hittable)
-            #expect(asked)
+        @Test func valuesAreComparedAsText() {
+            #expect(ElementCondition.value("1").holds(ElementLook(FakeSnapshot { $0.value = 1 })))
+            #expect(ElementCondition.value("0.5").holds(ElementLook(FakeSnapshot { $0.value = 0.5 })))
+            #expect(!ElementCondition.value(.empty()).holds(ElementLook(FakeSnapshot())))
+            #expect(textValue(["a"]) == nil)
         }
 
-        @Test func theHittablePredicateRejectsAnythingButAnElement() {
-            let attributes: NSDictionary = ["exists": true, "isHittable": true]
-            #expect(!ElementCondition.hittable.predicate.evaluate(with: attributes))
+        @Test func typesAndCustomPredicatesReadTheSnapshot() {
+            let look = ElementLook(
+                FakeSnapshot {
+                    $0.elementType = .slider
+                    $0.children = [FakeSnapshot(), FakeSnapshot()]
+                })
+            #expect(ElementCondition.elementType(.slider).holds(look))
+            #expect(!ElementCondition.elementType(.button).holds(look))
+            let twoChildren = ElementCondition.matching("has two children") { $0.children.count == 2 }
+            #expect(twoChildren.holds(look))
+            #expect(twoChildren.description == "has two children")
         }
 
-        @Test func labelsAreLiteralAndRequireExistence() {
-            let label = "Ready %@ 'status'"
-            let attributes: NSDictionary = ["exists": true, "label": label]
-            #expect(ElementCondition.label(label).predicate.evaluate(with: attributes))
-            #expect(ElementCondition.labelContaining("%@").predicate.evaluate(with: attributes))
-            #expect(!ElementCondition.label("ready %@ 'status'").predicate.evaluate(with: attributes))
-            #expect(!ElementCondition.label(label).predicate.evaluate(with: ["exists": false, "label": label]))
-        }
-
-        @Test(arguments: [true, false], [true, false])
-        func enabledRequiresExistenceAndReadiness(exists: Bool, enabled: Bool) {
-            let attributes: NSDictionary = ["exists": exists, "isEnabled": enabled]
-            #expect(ElementCondition.enabled.predicate.evaluate(with: attributes) == (exists && enabled))
-        }
-
-        @Test(arguments: [true, false])
-        func matchingValuesRequireExistence(exists: Bool) {
-            let attributes: NSDictionary = ["exists": exists, "value": "ready"]
-            #expect(ElementCondition.value("ready").predicate.evaluate(with: attributes) == exists)
-            #expect(ElementCondition.valueContaining("ead").predicate.evaluate(with: attributes) == exists)
-            #expect(ElementCondition.value("ead").predicate.evaluate(with: attributes) == false)
-            #expect(ElementCondition.valueContaining("READY").predicate.evaluate(with: attributes) == false)
-        }
-
-        @Test
-        func specialCharactersAreLiteralPredicateArguments() {
-            let text = "it's 100% %@ ready"
-            let attributes: NSDictionary = ["exists": true, "value": text]
-            #expect(ElementCondition.value(text).predicate.evaluate(with: attributes))
-            #expect(ElementCondition.valueContaining("100% %@").predicate.evaluate(with: attributes))
+        @Test func combinationsFollowTheirParts() {
+            let look = ElementLook(FakeSnapshot { $0.isSelected = true })
+            #expect(ElementCondition.all([.enabled, .selected]).holds(look))
+            #expect(!ElementCondition.all([.enabled, .unselected]).holds(look))
+            #expect(ElementCondition.any([.disabled, .selected]).holds(look))
+            #expect(!ElementCondition.any([.disabled, .unselected]).holds(look))
+            #expect(ElementCondition.all([]).holds(look))
+            #expect(!ElementCondition.any([]).holds(look))
+            #expect(!ElementCondition.selected.negated.holds(look))
         }
 
         @Test(arguments: [
-            (ElementCondition.exists, "exist"),
-            (.enabled, "exist and become enabled"),
-            (.hittable, "exist and become hittable"),
-            (.selected, "exist and become selected"),
-            (.focused, "exist and gain focus"),
-            (.absent, "disappear"),
-            (.label("Done"), "exist with label equal to 'Done'"),
-            (.labelContaining("Do"), "exist with label containing 'Do'"),
-            (.value("1"), "exist with value equal to '1'"),
-            (.valueContaining("1"), "exist with value containing '1'"),
-            (.emptyValue(placeholder: nil), "exist with an empty value"),
+            (ElementCondition.exists, "exists"),
+            (.label("Done"), "label equals \"Done\""),
+            (.enabled.negated, "not (is enabled)"),
+            (.all([.enabled]), "is enabled"),
+            (.all([.enabled, .hittable]), "(is enabled) and (is hittable)"),
+            (.any([.selected, .focused]), "(is selected) or (has focus)"),
+            (.all([]), "is anything"),
+            (.any([]), "is nothing"),
         ])
-        func failureDescriptionsNameTheCondition(condition: ElementCondition, description: String) {
+        func descriptionsNameTheCondition(condition: ElementCondition, description: String) {
             #expect(condition.description == description)
         }
 
-        @Test(arguments: [true, false], [true, false])
-        func selectionAndFocusRequireExistence(exists: Bool, state: Bool) {
-            let attributes: NSDictionary = ["exists": exists, "isSelected": state, "hasFocus": state]
-            #expect(ElementCondition.selected.predicate.evaluate(with: attributes) == (exists && state))
-            #expect(ElementCondition.focused.predicate.evaluate(with: attributes) == (exists && state))
-        }
-
-        @Test(arguments: [
-            (value: "", placeholder: nil as String?, matches: true),
-            (value: "Search", placeholder: "Search", matches: true),
-            (value: "Search", placeholder: nil, matches: false),
-            (value: "abc", placeholder: "Search", matches: false),
-        ])
-        func emptyValuesAcceptThePlaceholder(value: String, placeholder: String?, matches: Bool) {
-            let attributes: NSDictionary = ["exists": true, "value": value]
+        @Test(arguments: [true, false])
+        func theSelectionPredicateMatchesSelectedElements(selected: Bool) {
             #expect(
-                ElementCondition.emptyValue(placeholder: placeholder).predicate.evaluate(with: attributes) == matches)
-        }
-
-        @Test
-        func queryCountsMatchExactly() {
-            #expect(ElementCondition.queryCount(3).evaluate(with: ["count": 3] as NSDictionary))
-            #expect(!ElementCondition.queryCount(3).evaluate(with: ["count": 4] as NSDictionary))
-        }
-
-        @Test
-        func missingValuesDoNotMatch() {
-            let attributes: NSDictionary = ["exists": true, "value": NSNull()]
-            #expect(ElementCondition.value("").predicate.evaluate(with: attributes) == false)
-            #expect(ElementCondition.valueContaining("ready").predicate.evaluate(with: attributes) == false)
+                ElementCondition.selectedPredicate.evaluate(with: ["isSelected": selected] as NSDictionary) == selected)
         }
     }
-
 #endif

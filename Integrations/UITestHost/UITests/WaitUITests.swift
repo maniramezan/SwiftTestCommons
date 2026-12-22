@@ -10,51 +10,152 @@ final class WaitUITests: XCTestCase {
     func testStateWaitsObserveDelayedChanges() {
         let app = launchFixture("states")
         let submit = app.buttons["submit"]
-        XCTAssertTrue(TestCommonsXCUI.waitForExistence(submit, timeout: 10, named: "Submit"))
-        XCTAssertFalse(submit.isEnabled)
+        let status = app.staticTexts["status"]
+        let banner = app.staticTexts["banner"]
+        XCTAssertTrue(submit.waitToExist(timeout: .seconds(10), named: "Submit"))
+        XCTAssertTrue(submit.wait(for: .disabled, timeout: .seconds(1)))
+        XCTAssertTrue(banner.satisfies(.exists, within: .zero))
+        let before = "0 percent"
+        XCTAssertTrue(status.waitForValue(.equals(before), timeout: .seconds(1)))
+
         app.buttons["start"].tap()
-        XCTAssertTrue(TestCommonsXCUI.waitForEnabled(submit, timeout: 5, named: "Submit"))
-        XCTAssertTrue(TestCommonsXCUI.waitForHittability(submit, timeout: 5, named: "Submit"))
-        let status = app.staticTexts["status"]
-        XCTAssertTrue(TestCommonsXCUI.waitForLabel("Status: ready", on: status, timeout: 5))
-        XCTAssertTrue(TestCommonsXCUI.waitForLabelContaining("ready", on: status, timeout: 5))
-        XCTAssertTrue(TestCommonsXCUI.waitForAbsence(app.staticTexts["banner"], timeout: 5, named: "Banner"))
+        XCTAssertTrue(submit.waitToBeEnabled(timeout: .seconds(5), named: "Submit"))
+        XCTAssertTrue(submit.waitToBeHittable(timeout: .seconds(5), named: "Submit"))
+        XCTAssertTrue(submit.isSafelyHittable(within: app.frame))
+        XCTAssertTrue(status.waitForLabel("Status: ready", timeout: .seconds(5)))
+        XCTAssertTrue(status.waitForLabel(.contains("READY", caseInsensitive: true), timeout: .seconds(5)))
+        XCTAssertTrue(status.waitForValue(.differs(from: before), timeout: .seconds(5)))
+        XCTAssertTrue(status.waitForValue(.hasPrefix("100"), timeout: .seconds(5)))
+        XCTAssertTrue(banner.waitToDisappear(timeout: .seconds(5), named: "Banner"))
+        XCTAssertFalse(banner.isSafelyHittable())
     }
 
     @MainActor
-    func testSelectionAndCountWaits() {
+    func testCombinedAndCustomConditions() throws {
         let app = launchFixture("states")
-        let second = app.buttons["Two"]
-        XCTAssertTrue(TestCommonsXCUI.waitForHittability(second, timeout: 10))
-        second.tap()
-        XCTAssertTrue(TestCommonsXCUI.waitForSelection(second, timeout: 5, named: "Second tab"))
+        let submit = app.buttons["submit"]
+        XCTAssertTrue(
+            submit.wait(
+                for: .all([.disabled, .unselected, .elementType(.button), .label("Submit")]), timeout: .seconds(10)))
+        XCTAssertTrue(submit.satisfies(.any([.enabled, .hittable, .disabled]), within: .zero))
+        XCTAssertTrue(submit.satisfies(.enabled.negated, within: .zero))
+        XCTAssertTrue(submit.satisfies(.matching("has a wide frame") { $0.frame.width > 10 }, within: .zero))
+        XCTAssertTrue(submit.satisfies(.label(try .regex("Sub.*")), within: .zero))
+        let missing = app.buttons["missing"]
+        XCTAssertFalse(missing.satisfies(.exists, within: .milliseconds(300)))
+        XCTAssertTrue(missing.satisfies(.notHittable, within: .zero))
+        XCTAssertFalse(missing.satisfies(.disabled, within: .zero))
+    }
+
+    @MainActor
+    func testWaitingForAnyOfSeveralElementsReturnsTheOneThatChanged() {
+        let app = launchFixture("states")
+        let submit = app.buttons["submit"]
+        let found = XCUIElement.waitForAny(
+            [app.buttons["missing"], submit], toBe: .exists, timeout: .seconds(10), named: "Next screen")
+        XCTAssertEqual(found?.identifier, "submit")
+        XCTExpectFailure {
+            XCTAssertNil(XCUIElement.waitForAny([submit], toBe: .selected, timeout: .milliseconds(300), named: "Tab"))
+        } issueMatcher: { issue in
+            issue.compactDescription.contains("Tab did not satisfy 'is selected'")
+        }
+    }
+
+    @MainActor
+    func testCountWaitsAcceptNumbersAndRanges() {
+        let app = launchFixture("states")
         let items = app.staticTexts.matching(identifier: "item")
-        XCTAssertTrue(TestCommonsXCUI.waitForCount(2, of: items, timeout: 5, named: "Items"))
-        app.buttons["add"].tap()
-        XCTAssertTrue(TestCommonsXCUI.waitForCount(3, of: items, timeout: 5, named: "Items"))
-        XCTAssertNotNil(uniqueHittableElement(in: app.buttons.matching(identifier: "add")))
+        XCTAssertTrue(items.waitForCount(2, timeout: .seconds(10), named: "Items"))
+        XCTAssertTrue(app.buttons["add"].tapWhenHittable(timeout: .seconds(5), named: "Add"))
+        XCTAssertTrue(items.waitForCount(3, timeout: .seconds(5), named: "Items"))
+        XCTAssertTrue(items.waitForCount(in: 1..., timeout: .seconds(5), named: "Items"))
+        XCTAssertTrue(items.waitForCount(in: 2...4, timeout: .seconds(5), named: "Items"))
+        XCTExpectFailure {
+            XCTAssertFalse(items.waitForCount(in: ...2, timeout: .milliseconds(300), named: "Items"))
+        } issueMatcher: { issue in
+            issue.compactDescription.contains("found 3")
+        }
     }
 
     @MainActor
-    func testTimeoutsRecordAFailureAtTheCaller() {
+    func testSelectionWaitsCountTheSelectedElements() {
+        let app = launchFixture("selection")
+        let options = app.buttons.matching(identifier: "option")
+        XCTAssertTrue(options.waitForSelectedCount(2, timeout: .seconds(10), named: "Options"))
+        let last = options.element(boundBy: 3)
+        XCTAssertTrue(last.tapWhenHittable(timeout: .seconds(5)))
+        XCTAssertTrue(last.waitToBeSelected(timeout: .seconds(5), named: "Last option"))
+        XCTAssertTrue(options.waitForSelectedCount(3, timeout: .seconds(5), named: "Options"))
+        XCTExpectFailure {
+            XCTAssertFalse(options.waitForSelectedCount(0, timeout: .milliseconds(300), named: "Options"))
+        } issueMatcher: { issue in
+            issue.compactDescription.contains("Options: expected 0 selected")
+                && issue.compactDescription.contains("found 3 of 4")
+        }
+        XCTExpectFailure {
+            let missing = app.buttons.matching(identifier: "missing")
+            XCTAssertFalse(missing.waitForSelectedCount(0, timeout: .milliseconds(300), named: "Missing"))
+        } issueMatcher: { issue in
+            issue.compactDescription.contains("Missing matched no elements")
+        }
+    }
+
+    @MainActor
+    func testOneHittableElementIsToldFromNoneAndSeveral() {
+        let app = launchFixture("states")
+        let add = app.buttons.matching(identifier: "add")
+        XCTAssertNotNil(add.waitForUniqueHittable(timeout: .seconds(10)))
+        guard case .unique = add.hittableMatch() else { return XCTFail("Expected one Add button") }
+        let items = app.staticTexts.matching(identifier: "item")
+        guard case .ambiguous = items.hittableMatch() else { return XCTFail("Expected several items") }
+        let missing = app.buttons.matching(identifier: "missing")
+        guard case .none = missing.hittableMatch() else { return XCTFail("Expected no match") }
+        XCTExpectFailure {
+            XCTAssertNil(items.waitForUniqueHittable(timeout: .milliseconds(300), named: "Items"))
+        } issueMatcher: { issue in
+            issue.compactDescription.contains("found more than one")
+        }
+        XCTExpectFailure {
+            XCTAssertNil(missing.waitForUniqueHittable(timeout: .milliseconds(300), named: "Missing"))
+        } issueMatcher: { issue in
+            issue.compactDescription.contains("found none")
+        }
+    }
+
+    @MainActor
+    func testAMovingElementSettles() {
+        let app = launchFixture("motion")
+        let box = app.staticTexts["box"]
+        XCTAssertTrue(app.buttons["slide"].tapWhenHittable(timeout: .seconds(10)))
+        XCTAssertTrue(box.waitForStableFrame(timeout: .seconds(10), named: "Box"))
+        XCTAssertTrue(app.staticTexts["status"].waitForLabel("Status: moved", timeout: .seconds(5)))
+        XCTExpectFailure {
+            XCTAssertFalse(app.waitForStableFrame(includingContent: true, timeout: .seconds(2), named: "Screen"))
+        } issueMatcher: { issue in
+            issue.compactDescription.contains("Screen did not hold a usable frame still")
+        }
+    }
+
+    @MainActor
+    func testTimeoutsRecordOneFailureNamingTheElementAndTheCondition() {
         let app = launchFixture("states")
         let status = app.staticTexts["status"]
-        XCTAssertTrue(TestCommonsXCUI.waitForExistence(status, timeout: 10))
-        _ = XCTExpectFailure {
-            TestCommonsXCUI.waitForLabel("Status: done", on: status, timeout: 0.5, named: "Status")
+        XCTAssertTrue(status.waitToExist(timeout: .seconds(10)))
+        XCTExpectFailure {
+            XCTAssertFalse(status.waitForLabel("Status: done", timeout: .milliseconds(500), named: "Status"))
         } issueMatcher: { issue in
-            issue.compactDescription.contains("Status did not exist with label equal to 'Status: done'")
+            issue.compactDescription.contains("Status did not satisfy 'label equals \"Status: done\"'")
         }
-        _ = XCTExpectFailure {
-            TestCommonsXCUI.waitForCount(5, of: app.staticTexts.matching(identifier: "item"), timeout: 0.5)
+        XCTExpectFailure {
+            XCTAssertFalse(status.waitToBeFocused(timeout: .milliseconds(300), named: "Status"))
         } issueMatcher: { issue in
-            issue.compactDescription.contains("Query did not match 5 elements")
+            issue.compactDescription.contains("Status did not satisfy 'has focus'")
         }
-        _ = XCTExpectFailure {
-            uniqueHittableElement(in: app.staticTexts.matching(identifier: "item"))
-        } issueMatcher: { issue in
-            issue.compactDescription.contains("Expected one hittable element, found 2")
+        XCTExpectFailure {
+            XCTAssertFalse(app.buttons["submit"].wait(for: .placeholder("x"), timeout: .zero, named: "Submit"))
         }
-        attachDiagnostics(of: app, to: self, named: "States", lifetime: .deleteOnSuccess)
+        XCTExpectFailure {
+            XCTAssertFalse(app.buttons["missing"].tapWhenHittable(timeout: .milliseconds(300), named: "Missing"))
+        }
     }
 }

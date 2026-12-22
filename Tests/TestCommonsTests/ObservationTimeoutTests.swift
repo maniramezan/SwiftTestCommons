@@ -8,4 +8,11 @@ struct ObservationTimeoutTests {
         }
         #expect(timeout?.description == #"Condition did not match before the deadline; last observation: ["pending"]"#)
     }
+
+    @Test func timeoutsCompareByTheirLastObservation() {
+        let timeout = ObservationTimeout(lastObservation: 3)
+        #expect(timeout.lastObservation == 3)
+        #expect(timeout == ObservationTimeout(lastObservation: 3))
+        #expect(timeout != ObservationTimeout(lastObservation: 4))
+    }
 }

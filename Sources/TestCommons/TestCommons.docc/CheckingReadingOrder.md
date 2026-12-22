@@ -1,6 +1,6 @@
 # Checking reading order
 
-Check horizontal frame order without depending on a view or testing framework.
+Check frame order, rows, containment, overlap, and gaps without depending on a view or testing framework.
 
 ## Overview
 
@@ -26,13 +26,33 @@ use an additional edge or intersection check if separation matters to your test.
 
 ### Choose a row tolerance
 
-``ReadingOrder/defaultRowTolerance`` is one point. A difference **equal** to the
-tolerance does not match because the boundary is exclusive. Pass the same tolerance
-to row selection and order validation when rendering produces fractional offsets.
+``ReadingOrder/defaultRowTolerance`` is one point. Every tolerance is inclusive: a
+difference equal to the tolerance matches, and a tolerance of zero demands equal
+centers. Pass the same tolerance to row selection and order validation when rendering
+produces fractional offsets.
 
 Empty, null, infinite, or nonfinite frames never share a row. Neither do frames
-compared with zero, negative, infinite, or NaN tolerances. This prevents unavailable
+compared with negative, infinite, or NaN tolerances. This prevents unavailable
 geometry from being interpreted as a successful layout check.
+
+### Check a whole row
+
+``ReadingOrder/firstViolation(in:direction:rowTolerance:)`` takes frames in their logical
+order and returns the index of the first one that leaves the row or does not advance, or
+`nil` when the row is in order. Use the index to name the offending element.
+
+```swift
+import CoreGraphics
+import TestCommons
+
+let toolbarItems = [0, 50, 100].map { CGRect(x: $0, y: 0, width: 44, height: 44) }
+let violation = ReadingOrder.firstViolation(in: toolbarItems, direction: .leftToRight)
+assert(violation == nil)
+// Mirroring the layout reverses the order, so the second item is the first violation.
+assert(ReadingOrder.firstViolation(in: toolbarItems, direction: .rightToLeft) == 1)
+```
+
+Use ``ReadingOrder/sharesRow(_:_:tolerance:)`` when only the row matters.
 
 ### Select a pair in a grid
 
@@ -61,6 +81,33 @@ if let pair {
 The successor closure is called for each examined key, including a terminal key if
 the search reaches it. Avoid arithmetic overflow and handle every input safely.
 Selection only checks rows; validate the returned pair's direction separately.
+
+### Check containment, overlap, gaps, and alignment
+
+``FrameGeometry`` answers the other questions a layout test asks of two frames. Like the
+reading-order checks, it needs one coordinate space and never matches an unusable frame.
+
+```swift
+import CoreGraphics
+import TestCommons
+
+let card = CGRect(x: 0, y: 0, width: 200, height: 100)
+let icon = CGRect(x: 16, y: 30, width: 40, height: 40)
+let title = CGRect(x: 64, y: 35, width: 120, height: 30)
+
+assert(FrameGeometry.contains(title, in: card))
+assert(!FrameGeometry.overlaps(icon, title))
+assert(FrameGeometry.horizontalGap(between: icon, and: title) == 8)
+assert(FrameGeometry.sharesRow(icon, title))
+assert(!FrameGeometry.sharesColumn(icon, title))
+```
+
+``FrameGeometry/contains(_:in:tolerance:)`` accepts an outward margin for rounding. Frames
+that only touch do not overlap, and their gap is zero.
+``FrameGeometry/sharesRow(_:_:tolerance:)`` compares vertical centers and
+``FrameGeometry/sharesColumn(_:_:tolerance:)`` compares horizontal centers. The gap
+functions return `nil` for an unusable frame; check ``FrameGeometry/isUsable(_:)`` first to
+report a missing measurement separately from a wrong one.
 
 ### Report a UI test failure
 

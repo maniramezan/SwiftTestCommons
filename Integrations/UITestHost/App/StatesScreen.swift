@@ -22,6 +22,7 @@ struct StatesScreen: View {
                 .accessibilityIdentifier("submit")
             Text(ready ? "Status: ready" : "Status: idle")
                 .accessibilityIdentifier("status")
+                .accessibilityValue(ready ? "100 percent" : "0 percent")
             if bannerVisible {
                 Text("Loading banner").accessibilityIdentifier("banner")
             }

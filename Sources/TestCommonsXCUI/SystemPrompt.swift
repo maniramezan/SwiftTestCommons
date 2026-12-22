@@ -1,13 +1,31 @@
-#if canImport(XCTest) && (os(macOS) || os(iOS) || os(tvOS) || os(visionOS))
+#if XCUI_AUTOMATION
     import XCTest
 
-    /// A system prompt that can cover the app under test, such as iOS's "Save Password?" sheet
-    /// after a credential form submits, and how to answer it harmlessly.
+    /// A system prompt that can cover the app under test, and how to answer it.
     ///
-    /// A prompt is looked for in the app under test, where a remote sheet can surface in its
-    /// hierarchy, and in the process that owns it while that process runs. The app under test is
-    /// `XCUIApplication()`, which needs the UI test target's Target Application; for an app
-    /// launched with `XCUIApplication(bundleIdentifier:)`, name it with ``appearing(in:)``.
+    /// Pass prompts to the `answering:` parameter of any wait. A prompt is looked for in the app
+    /// under test, where a remote sheet can surface in its hierarchy, and in the process that owns it
+    /// while that process runs. For a wait on an element the app under test is `XCUIApplication()`,
+    /// which needs the UI test target's Target Application; name another app with
+    /// ``appearing(in:)``.
+    ///
+    /// Prompts follow the device's language, not the app's `-AppleLanguages`. Titles and button
+    /// labels are compared as written, so pass the ones for the device's language.
+    ///
+    /// ## Topics
+    ///
+    /// ### Known prompts
+    /// - ``savePassword``
+    /// - ``permission(containing:pressing:)``
+    ///
+    /// ### Describing a prompt
+    /// - ``init(name:ownerBundleIdentifier:titles:buttonLabels:)``
+    /// - ``init(name:ownerBundleIdentifier:answer:)``
+    /// - ``appearing(in:)``
+    ///
+    /// ### Inspecting a prompt
+    /// - ``name``
+    /// - ``ownerBundleIdentifier``
     public struct SystemPrompt: Sendable {
         /// A short name for the prompt, used in activity names.
         public let name: String
@@ -20,29 +38,24 @@
 
         /// Describes a prompt answered by pressing one of `buttonLabels`.
         ///
-        /// The prompt is a sheet or alert whose own label begins with one of `titlePrefixes`,
-        /// compared case-insensitively, so the app's own sheets are not pressed; with no prefixes
-        /// nothing matches. Pass only harmless buttons, such as "Not Now", in the order to try them.
-        ///
-        /// - Parameters:
-        ///   - name: A short name for the prompt, used in activity names.
-        ///   - ownerBundleIdentifier: The bundle identifier of the process that draws the prompt.
-        ///   - titlePrefixes: The beginnings of the prompt's titles, in the device's language.
-        ///   - buttonLabels: The labels of the buttons that dismiss the prompt harmlessly.
+        /// The prompt is a sheet or alert whose own label satisfies one of `titles`, so the app's
+        /// other sheets are not pressed; with no titles nothing matches.
         ///
         /// Unavailable on tvOS, which has no taps; describe the answer with
         /// ``init(name:ownerBundleIdentifier:answer:)`` there.
-        @available(tvOS, unavailable)
-        public init(
-            name: String, ownerBundleIdentifier: String, titlePrefixes: [String], buttonLabels: [String]
-        ) {
+        /// - Parameters:
+        ///   - name: A short name for the prompt, used in activity names.
+        ///   - ownerBundleIdentifier: The bundle identifier of the process that draws the prompt.
+        ///   - titles: How to recognize the prompt's title, in the device's language.
+        ///   - buttonLabels: The labels of the buttons to press, in the order to try them.
+        @available(tvOS, unavailable, message: "tvOS has no taps; use init(name:ownerBundleIdentifier:answer:).")
+        public init(name: String, ownerBundleIdentifier: String, titles: [TextMatch], buttonLabels: [String]) {
             self.init(name: name, ownerBundleIdentifier: ownerBundleIdentifier) { host in
-                pressPromptButton(in: host, name: name, titlePrefixes: titlePrefixes, buttonLabels: buttonLabels)
+                pressPromptButton(in: host, name: name, titles: titles, buttonLabels: buttonLabels)
             }
         }
 
         /// Describes a prompt answered by `answer`.
-        ///
         /// - Parameters:
         ///   - name: A short name for the prompt, used in activity names.
         ///   - ownerBundleIdentifier: The bundle identifier of the process that draws the prompt.
@@ -69,53 +82,67 @@
         ///
         /// Use it when the test launches its app with `XCUIApplication(bundleIdentifier:)`, or
         /// when the UI test target names no Target Application.
-        ///
         /// - Parameter app: The app the prompt can cover.
         /// - Returns: The same prompt, looked for in `app` and its owner.
         public func appearing(in app: XCUIApplication) -> SystemPrompt {
             SystemPrompt(name: name, ownerBundleIdentifier: ownerBundleIdentifier, answer: answer, app: app)
         }
-    }
 
-    extension SystemPrompt {
-        /// Apple's prompt to save or update a password, or to sign in to an Apple Account, which
-        /// Safari's view service draws over the app after a credential form submits. It is
-        /// answered with "Not Now" or the like, never "Save".
+        /// Apple's prompt to save or update a password, or to sign in to an Apple Account, answered
+        /// with "Not Now" or the like, never "Save".
         ///
-        /// Its titles are English: the prompt follows the device's language, not the app's
-        /// `-AppleLanguages`, so run on an English device or describe your own ``SystemPrompt``.
-        /// Pass it only to waits right after a credential form submits: an app alert titled like
-        /// it, with one of its buttons, would be answered too. Unavailable on tvOS.
-        @available(tvOS, unavailable)
+        /// Safari's view service draws it over the app after a credential form submits. Its titles
+        /// and buttons are the English ones, so run on an English device or describe your own
+        /// prompt. Pass it only to waits right after a credential form submits: an app alert titled
+        /// like it, with one of its buttons, would be answered too.
+        ///
+        /// Available on iOS and iPadOS only, where the system shows this prompt.
+        @available(macOS, unavailable, message: "Only iOS and iPadOS show this prompt.")
+        @available(macCatalyst, unavailable, message: "Only iOS and iPadOS show this prompt.")
+        @available(tvOS, unavailable, message: "Only iOS and iPadOS show this prompt.")
+        @available(visionOS, unavailable, message: "Only iOS and iPadOS show this prompt.")
+        @available(watchOS, unavailable, message: "Only iOS and iPadOS show this prompt.")
         public static let savePassword = SystemPrompt(
             name: "Save Password",
             ownerBundleIdentifier: "com.apple.SafariViewService",
-            titlePrefixes: [
+            titles: [
                 "Save Password", "Save this password", "Would you like to save this password",
                 "Update Password", "Update saved password", "Sign in to Apple Account",
-            ],
+            ].map { .hasPrefix($0, caseInsensitive: true) },
             buttonLabels: ["Not Now", "Cancel", "No Thanks", "Don't Save"])
+
+        /// A permission alert, such as for the camera or notifications, answered with the first of
+        /// `buttonLabels` it has.
+        ///
+        /// The alert's title begins with the app's name, so match a part of it that names the
+        /// permission. Both the title and the buttons are in the device's language.
+        ///
+        /// ```swift
+        /// let camera = SystemPrompt.permission(containing: "Access the Camera", pressing: ["Allow"])
+        /// ```
+        ///
+        /// Available on iOS and iPadOS only, where the home screen process owns these alerts.
+        /// - Parameters:
+        ///   - titleFragment: Part of the alert's title, compared ignoring case.
+        ///   - buttonLabels: The labels of the buttons to press, in the order to try them.
+        /// - Returns: The prompt.
+        @available(macOS, unavailable, message: "Only iOS and iPadOS show permission alerts this way.")
+        @available(macCatalyst, unavailable, message: "Only iOS and iPadOS show permission alerts this way.")
+        @available(tvOS, unavailable, message: "Only iOS and iPadOS show permission alerts this way.")
+        @available(visionOS, unavailable, message: "Only iOS and iPadOS show permission alerts this way.")
+        @available(watchOS, unavailable, message: "Only iOS and iPadOS show permission alerts this way.")
+        public static func permission(
+            containing titleFragment: String, pressing buttonLabels: [String]
+        ) -> SystemPrompt {
+            SystemPrompt(
+                name: "Permission: \(titleFragment)", ownerBundleIdentifier: "com.apple.springboard",
+                titles: [.contains(titleFragment, caseInsensitive: true)], buttonLabels: buttonLabels)
+        }
     }
 
-    /// Where a prompt is looked for.
-    enum PromptHost: Equatable {
-        case app
-        case owner
-    }
-
-    /// The hosts to look in for a prompt. The app under test is searched whenever the owner may
-    /// have drawn into it; `onlyWhileOwnerRuns`, for a look before the first wait, skips the
-    /// prompt entirely while its owner isn't running, since then there is nothing to answer yet
-    /// and querying under a prompt can raise an error.
-    func promptHosts(ownerRuns: Bool, onlyWhileOwnerRuns: Bool) -> [PromptHost] {
-        if onlyWhileOwnerRuns, !ownerRuns { return [] }
-        return ownerRuns ? [.app, .owner] : [.app]
-    }
-
-    /// Matches a sheet or alert whose label begins with one of `titlePrefixes`, case-insensitively.
-    func promptPredicate(titlePrefixes: [String]) -> NSPredicate {
-        let titled = NSCompoundPredicate(
-            orPredicateWithSubpredicates: titlePrefixes.map { NSPredicate(format: "label BEGINSWITH[c] %@", $0) })
+    /// Matches a sheet or alert whose label satisfies one of `titles`.
+    func promptPredicate(titles: [TextMatch]) -> NSPredicate {
+        let titled = NSCompoundPredicate(orPredicateWithSubpredicates: titles.map { $0.predicate(forKey: "label") })
         let kinds = NSPredicate(
             format: "elementType IN %@",
             [XCUIElement.ElementType.sheet.rawValue, XCUIElement.ElementType.alert.rawValue])

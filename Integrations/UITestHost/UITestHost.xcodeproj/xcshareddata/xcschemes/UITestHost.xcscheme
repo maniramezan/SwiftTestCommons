@@ -36,6 +36,20 @@
                ReferencedContainer = "container:UITestHost.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "DC53018AB140797238533DEF"
+               BuildableName = "UITestHostUnitTests.xctest"
+               BlueprintName = "UITestHostUnitTests"
+               ReferencedContainer = "container:UITestHost.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
    <TestAction
@@ -62,6 +76,17 @@
                BlueprintIdentifier = "F85CA96724EC27AD3FFAE615"
                BuildableName = "UITestHostUITests.xctest"
                BlueprintName = "UITestHostUITests"
+               ReferencedContainer = "container:UITestHost.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "DC53018AB140797238533DEF"
+               BuildableName = "UITestHostUnitTests.xctest"
+               BlueprintName = "UITestHostUnitTests"
                ReferencedContainer = "container:UITestHost.xcodeproj">
             </BuildableReference>
          </TestableReference>

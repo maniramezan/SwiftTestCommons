@@ -1,4 +1,3 @@
-import Foundation
 import Synchronization
 
 /// Wakes observers when guarded state changes, so count waits need no polling.
@@ -9,7 +8,7 @@ import Synchronization
 final class ChangeSignal: Sendable {
     private struct State {
         var generation = 0
-        var waiters: [UUID: CheckedContinuation<Void, any Error>] = [:]
+        var waiters = WaiterRegistry<Void>()
     }
     private let state = Mutex(State())
 
@@ -23,11 +22,9 @@ final class ChangeSignal: Sendable {
     func notify() {
         let waiters = state.withLock { state in
             state.generation += 1
-            let waiters = Array(state.waiters.values)
-            state.waiters.removeAll()
-            return waiters
+            return state.waiters.removeAll()
         }
-        for waiter in waiters { waiter.resume() }
+        for waiter in waiters { waiter.continuation.resume() }
     }
 
     /// Waits until a change after `generation`, or until `timeout` passes.
@@ -76,25 +73,13 @@ final class ChangeSignal: Sendable {
     }
 
     private func waitForChange(since generation: Int) async throws {
-        let id = UUID()
-        try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
-                let outcome: Int = state.withLock { state in
-                    if Task.isCancelled { return 1 }
-                    if state.generation != generation { return 2 }
-                    state.waiters[id] = continuation
-                    return 0
-                }
-                if outcome == 1 {
-                    continuation.resume(throwing: CancellationError())
-                }
-                if outcome == 2 {
-                    continuation.resume()
-                }
+        try await WaiterRegistry<Void>.suspend { id, continuation in
+            state.withLock { state in
+                let changed = state.generation != generation
+                return state.waiters.admit(id, tag: (), continuation: continuation, isSatisfied: changed)
             }
-        } onCancel: {
-            let waiter = state.withLock { $0.waiters.removeValue(forKey: id) }
-            waiter?.resume(throwing: CancellationError())
+        } remove: { id in
+            self.state.withLock { $0.waiters.remove(id) }
         }
     }
 }

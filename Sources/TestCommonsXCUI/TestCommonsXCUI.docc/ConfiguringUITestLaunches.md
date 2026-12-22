@@ -1,17 +1,13 @@
 # Configuring UI test launches
 
-Launch the app in a known locale, layout direction, and text size, and capture what went wrong.
+Launch the app in a known locale, layout direction, text size, time zone, and environment.
 
 ## Overview
 
-### Set locale, direction, and text size
-
-Configure an unlaunched `XCUIApplication`, then launch it. Each helper removes earlier
-arguments of the same kind and keeps your app-specific flags, so a shared setup can be
-overridden per test.
+Configure an application before launching it. Each call replaces earlier settings of the same kind and
+keeps the app's own flags, so a test can override a shared setup.
 
 ```swift
-import TestCommons
 import TestCommonsXCUI
 import XCTest
 
@@ -19,46 +15,36 @@ import XCTest
 func launchMirroredLargeText() -> XCUIApplication {
     let app = XCUIApplication()
     app.launchArguments = ["-UITesting"]
-    configureLocale(of: app, language: "fa", locale: "fa_IR")
-    configureLayoutDirection(of: app, .rightToLeft)
-    configureContentSizeCategory(of: app, "UICTContentSizeCategoryAccessibilityXL")
+    app.configureLocale(language: "ar", locale: "ar_EG")
+    app.configureLayoutDirection(.rightToLeft)
+    app.configureContentSizeCategory(.accessibilityExtraLarge)
+    app.configureTimeZone(TimeZone(identifier: "Africa/Cairo") ?? .gmt)
+    app.configureEnvironment(["API_HOST": "api.example.test"])
     app.launch()
     return app
 }
 ```
 
-``configureLayoutDirection(of:_:)`` mirrors the layout without translating the app, which
-checks right-to-left support before strings are localized. ``configureContentSizeCategory(of:_:)``
-takes a `UIContentSizeCategory` raw value and is available on iOS, tvOS, and visionOS.
+``XCUIAutomation/XCUIApplication/configureLayoutDirection(_:)`` mirrors the layout without translating the app, which checks
+right-to-left support before strings are localized. ``XCUIAutomation/XCUIApplication/configureTimeZone(_:)`` sets the `TZ`
+environment variable, which Foundation reads for the app's current time zone. These settings affect the
+app only: system prompts and other processes keep the device's.
 
-### Replace text in a field
+### Record what went wrong
 
-``replaceText(in:with:caretOffset:timeout:named:file:line:)`` taps at the end of a plain
-field, deletes its contents, types the replacement, and waits for the field to report it.
-A value equal to the field's placeholder counts as empty, both before typing and when the
-replacement is empty. One delete key is typed per Unicode scalar, so text with combining
-marks or zero-width joiners is cleared completely. Secure fields do not expose their
-contents and need your own strategy.
-
-### Choose one element and record diagnostics
-
-``uniqueHittableElement(in:file:line:)`` returns the single hittable match of a query and
-records a failure when more than one is visible, which catches ambiguous identifiers early.
-``attachDiagnostics(of:to:named:lifetime:)`` attaches a screenshot and the accessibility
-hierarchy to the test; pass `.deleteOnSuccess` to keep them only for failures.
+``XCUIAutomation/XCUIApplication/attachDiagnosticsIfFailed(_:named:)`` in `tearDown` attaches a screenshot and the accessibility
+hierarchy to a failed test, and costs a passing one nothing.
+``XCUIAutomation/XCUIApplication/attachDiagnostics(named:lifetime:)`` attaches them anywhere, and
+``XCUIAutomation/XCUIElement/attachScreenshot(named:lifetime:)`` captures one element.
 
 ```swift
 import TestCommonsXCUI
 import XCTest
 
-final class CheckoutUITests: XCTestCase {
+final class CartUITests: XCTestCase {
     @MainActor
-    func testPayButtonIsUnique() {
-        let app = XCUIApplication()
-        app.launch()
-        attachDiagnostics(of: app, to: self, named: "Checkout", lifetime: .deleteOnSuccess)
-        let pay = uniqueHittableElement(in: app.buttons.matching(identifier: "pay"))
-        XCTAssertNotNil(pay)
+    override func tearDown() async throws {
+        XCUIApplication().attachDiagnosticsIfFailed(self, named: "Cart")
     }
 }
 ```

@@ -7,55 +7,90 @@ final class ScrollingUITests: XCTestCase {
     }
 
     @MainActor
-    func testVerticalDragsRevealRowsInTheOwningContainerAndReturn() {
+    func testDragsRevealRowsInTheOwningContainerAndReturn() {
         let app = launchFixture("split")
         let main = app.scrollViews["main"]
-        XCTAssertTrue(TestCommonsXCUI.waitForExistence(main, timeout: 10))
-        let farRow = app.staticTexts["row-60"]
-        XCTAssertTrue(main.scrollVerticallyUntilHittable(farRow, maxAttempts: 30, in: app), "Reveal row 60")
-        // The first row now lies above the viewport, so the helper must drag downward.
-        let firstRow = app.staticTexts["row-0"]
-        XCTAssertTrue(app.scrollVerticallyUntilHittable(firstRow, maxAttempts: 40, in: app), "Return to row 0")
+        XCTAssertTrue(main.waitToExist(timeout: .seconds(10)))
+        XCTAssertTrue(main.scrollToHittable(app.staticTexts["row-60"], revealing: .below, maxAttempts: 30, in: app))
+        // The first row now lies above the viewport, so the drags must turn back at the end.
+        XCTAssertTrue(app.scroll(revealing: .below, until: app.staticTexts["row-0"], maxAttempts: 40, in: app))
     }
 
     @MainActor
     func testARevealAboveLooksAboveTheViewportFirst() {
         let app = launchFixture("split")
         let main = app.scrollViews["main"]
-        XCTAssertTrue(TestCommonsXCUI.waitForExistence(main, timeout: 10))
-        XCTAssertTrue(main.scrollVerticallyUntilHittable(app.staticTexts["row-60"], maxAttempts: 30, in: app))
-        // The lazy list has released row 0, so only the first drag direction finds it in budget.
+        XCTAssertTrue(main.waitToExist(timeout: .seconds(10)))
+        XCTAssertTrue(main.scroll(revealing: .below, until: app.staticTexts["row-60"], maxAttempts: 30, in: app))
+        // The lazy list has released row 0, so only the right first direction finds it in budget.
         let firstRow = app.staticTexts["row-0"]
         XCTAssertFalse(firstRow.exists, "Row 0 left the hierarchy.")
-        XCTAssertTrue(
-            main.scrollVerticallyUntilHittable(firstRow, maxAttempts: 14, revealingAbove: true, in: app),
-            "Reveal row 0 above")
+        XCTAssertTrue(main.scroll(revealing: .above, until: firstRow, maxAttempts: 14, in: app))
     }
 
     @MainActor
-    func testSwipeHelpersStopOnceTheChildIsHittable() {
+    func testSwipesStopOnceTheTargetIsHittable() {
         let app = launchFixture("split")
         let main = app.scrollViews["main"]
-        XCTAssertTrue(TestCommonsXCUI.waitForExistence(main, timeout: 10))
-        XCTAssertTrue(main.scrollUpUntilHittable(app.staticTexts["row-30"], maxAttempts: 20))
-        XCTAssertTrue(main.scrollDownUntilHittable(app.staticTexts["row-0"], maxAttempts: 20))
-        XCTAssertFalse(main.scrollUpUntilHittable(app.staticTexts["missing"], maxAttempts: 0))
+        XCTAssertTrue(main.waitToExist(timeout: .seconds(10)))
+        XCTAssertTrue(
+            main.scroll(revealing: .below, until: app.staticTexts["row-30"], maxAttempts: 20, by: .swipe(.slow)))
+        XCTAssertTrue(
+            main.scroll(revealing: .above, until: app.staticTexts["row-0"], maxAttempts: 20, by: .swipe(.default)))
+        XCTAssertFalse(
+            main.scroll(revealing: .below, until: app.staticTexts["missing"], maxAttempts: 0, by: .swipe(.default)))
     }
 
     @MainActor
-    func testHorizontalHelpersRevealCardsInBothDirections() {
+    func testHorizontalScrollsRevealCardsInBothDirections() {
         let app = launchFixture("carousel")
         let carousel = app.scrollViews["carousel"]
-        XCTAssertTrue(TestCommonsXCUI.waitForExistence(carousel, timeout: 10))
+        let first = app.staticTexts["card-0"]
+        XCTAssertTrue(carousel.waitToExist(timeout: .seconds(10)))
         XCTAssertTrue(
-            carousel.scrollHorizontallyUntilHittable(app.staticTexts["card-20"], maxAttempts: 30, in: app),
-            "Reveal card 20")
+            carousel.scroll(
+                revealing: .after(.leftToRight), until: app.staticTexts["card-20"], maxAttempts: 30, in: app))
+        XCTAssertTrue(carousel.scroll(revealing: .before(.leftToRight), until: first, maxAttempts: 30, in: app))
         XCTAssertTrue(
-            app.scrollHorizontallyUntilHittable(app.staticTexts["card-0"], maxAttempts: 40, in: app),
-            "Return to card 0")
+            carousel.scroll(
+                revealing: .after(.leftToRight), until: app.staticTexts["card-12"], maxAttempts: 20, by: .swipe(.slow)))
         XCTAssertTrue(
-            carousel.scrollLeftUntilHittable(app.staticTexts["card-12"], maxAttempts: 20, velocity: .slow),
-            "Swipe to card 12")
-        XCTAssertTrue(carousel.scrollRightUntilHittable(app.staticTexts["card-0"], maxAttempts: 20), "Swipe to card 0")
+            carousel.scroll(revealing: .before(.leftToRight), until: first, maxAttempts: 20, by: .swipe(.default)))
+    }
+
+    @MainActor
+    func testScrollingToEachEdge() {
+        let app = launchFixture("split")
+        let main = app.scrollViews["main"]
+        XCTAssertTrue(main.waitToExist(timeout: .seconds(10)))
+        XCTAssertTrue(main.scrollToEdge(.below, maxAttempts: 40, in: app))
+        XCTAssertTrue(app.staticTexts["row-79"].isSafelyHittable(within: app.frame))
+        XCTAssertTrue(main.scrollToEdge(.above, maxAttempts: 40, in: app))
+        XCTAssertTrue(app.staticTexts["row-0"].isSafelyHittable(within: app.frame))
+        XCTAssertFalse(main.scrollToEdge(.below, maxAttempts: 1, in: app))
+    }
+
+    @MainActor
+    func testPullingRefreshesTheList() {
+        let app = launchFixture("refresh")
+        let list = app.collectionViews["entries"]
+        let refreshes = app.staticTexts["refreshes"]
+        XCTAssertTrue(refreshes.waitForLabel("Refreshes: 0", timeout: .seconds(10)))
+        XCTAssertTrue(list.pullToRefresh(in: app))
+        XCTAssertTrue(refreshes.waitForLabel(.differs(from: "Refreshes: 0"), timeout: .seconds(5)))
+    }
+
+    @MainActor
+    func testAnExhaustedRequiredScrollFailsOnce() {
+        let app = launchFixture("split")
+        let main = app.scrollViews["main"]
+        XCTAssertTrue(main.waitToExist(timeout: .seconds(10)))
+        XCTExpectFailure {
+            XCTAssertFalse(
+                main.scrollToHittable(
+                    app.staticTexts["missing"], revealing: .below, maxAttempts: 1, in: app, named: "Missing"))
+        } issueMatcher: { issue in
+            issue.compactDescription.contains("Missing was not hittable after 1 scroll gestures")
+        }
     }
 }

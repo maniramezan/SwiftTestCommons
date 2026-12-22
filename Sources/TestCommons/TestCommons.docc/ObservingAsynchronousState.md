@@ -23,7 +23,7 @@ final class Counter {
 @MainActor
 @Test func counterReachesThree() async throws {
     let counter = Counter()
-    Task { @MainActor in counter.value = 3 }
+    Task { counter.value = 3 }
     let value = try await waitUntil(timeout: .seconds(2)) {
         counter.value
     } matching: {
@@ -33,11 +33,42 @@ final class Counter {
 }
 ```
 
-The operation must return promptly: the deadline is checked between observations and
+When the state is a single Boolean, pass just the condition:
+`try await waitUntil(timeout: .seconds(2)) { model.isLoaded }`. See
+``waitUntil(timeout:pollInterval:isolation:_:)``.
+
+Observations start one millisecond apart and back off to `pollInterval`, so fast changes are
+seen quickly without polling slow ones hard. The operation must return promptly: the deadline is checked between observations and
 cannot interrupt a closure that never returns. One observation is made even for a zero
-timeout. Prefer the count waits on ``CallRecorder``, ``ScriptedResponder``,
-``StubbedURLSession``, and ``ManualClock`` when they fit; those wake on each change instead
-of polling.
+timeout.
+
+Prefer a change-driven wait when one fits; these wake on each change instead of polling:
+
+- ``CallRecorder/waitForCalls(_:timeout:)``
+- ``TestValueBox/waitForValue(timeout:matching:)``
+- ``ScriptedResponder/waitForRequests(_:timeout:)``
+- ``StubbedURLSession/waitForRequests(_:timeout:)``
+- ``ManualClock/waitForSleepers(_:timeout:)``
+- ``AsyncGate/waitForWaiters(_:timeout:)``
+
+### Check that nothing happens
+
+``expectStable(for:pollInterval:isolation:_:)`` passes only when a condition stays true for a
+whole duration, and throws ``StabilityViolation`` at the first observation that fails. Keep the
+duration short: the check always takes that long when it passes.
+
+```swift
+import Testing
+import TestCommons
+
+@Test func nothingIsSavedWithoutChanges() async throws {
+    let saves = CallRecorder<Int>()
+    try await expectStable(for: .milliseconds(20)) { saves.callCount == 0 }
+}
+```
+
+When the code under test takes a clock, prefer a ``ManualClock``: advance it to just before the
+deadline and check once, without waiting in real time.
 
 ### Observe a stream
 
@@ -65,8 +96,8 @@ stop by matching or reaching the limit leave the stream usable.
 ### Hold work at a known point
 
 ``AsyncGate`` is a one-shot signal. Code under test, or a fake it calls, awaits the gate;
-the test checks ``AsyncGate/waiterCount`` to know the work has suspended, asserts the
-in-between state, then opens the gate.
+the test awaits ``AsyncGate/waitForWaiters(_:timeout:)`` to know the work has suspended,
+asserts the in-between state, then opens the gate.
 
 ```swift
 import Testing
@@ -80,7 +111,7 @@ import TestCommons
         finished.set(true)
     }
 
-    _ = try await waitUntil(timeout: .seconds(2)) { gate.waiterCount } matching: { $0 == 1 }
+    try await gate.waitForWaiters(1)
     #expect(finished.get() == false)
     gate.open()
     try await work.value
