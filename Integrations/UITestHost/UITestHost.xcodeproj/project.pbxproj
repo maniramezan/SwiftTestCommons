@@ -16,13 +16,14 @@
 		4E3353FC714F97EBEBD3E456 /* UITestHostApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B6581537154C212B1979659 /* UITestHostApp.swift */; };
 		596F2E7F1F1E75A0E66D7CA8 /* ControlUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7467AB341E4ED2E65547E8D7 /* ControlUITests.swift */; };
 		706EB7000BC747B4D842AC02 /* PromptsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9AF03C5B02738E7CC5B47E6 /* PromptsScreen.swift */; };
-		707EEA94FEDA785703EF30B8 /* TestCommonsUI in Frameworks */ = {isa = PBXBuildFile; productRef = 34D70F9B775362D094524503 /* TestCommonsUI */; };
+		707EEA94FEDA785703EF30B8 /* SwiftTestCommonsUI in Frameworks */ = {isa = PBXBuildFile; productRef = 1EF8A522E035298982FCD0F3 /* SwiftTestCommonsUI */; };
 		71F2AB48B879CB0FF911C3C3 /* CarouselScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C11B8EAC4FF380E0D8222D04 /* CarouselScreen.swift */; };
+		735CBD3CF900A4377B15F62B /* SheetListScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3466F592679A6F16F1D4FB5D /* SheetListScreen.swift */; };
 		78244095529CE0E4D16CA037 /* AccessibilityAuditUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCB6901746C25D8082C8FDAC /* AccessibilityAuditUITests.swift */; };
 		78D0A1EA7F8E6FDD2180B6A3 /* LaunchConfigurationUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FAB8309810A1C6536E6C457 /* LaunchConfigurationUITests.swift */; };
 		81890F91EB688985941B1981 /* KeyboardUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB3F02FFF38F8B23D104B9F8 /* KeyboardUITests.swift */; };
 		89EA1941C02732E2F72B68C5 /* RowScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = D34496B3932375C4B52EDF40 /* RowScreen.swift */; };
-		8EC26E06415E08BBCBB139A3 /* TestCommons in Frameworks */ = {isa = PBXBuildFile; productRef = FAD073F389B27B24B0192A47 /* TestCommons */; };
+		8EC26E06415E08BBCBB139A3 /* SwiftTestCommons in Frameworks */ = {isa = PBXBuildFile; productRef = 84FC5F40E75398E8E393D177 /* SwiftTestCommons */; };
 		939071ADD9DE38A7E550C273 /* AuditScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD12591DFD48C5F784EA7B69 /* AuditScreen.swift */; };
 		9A491DB99911FCF971C2A01D /* ControlsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87C95F51236C87536F19E0AE /* ControlsScreen.swift */; };
 		A867D97FD43DC434A6ECFDD0 /* SplitScrollScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C4B69A1CE679F2BCA39AB42 /* SplitScrollScreen.swift */; };
@@ -34,7 +35,7 @@
 		DF44219653173132E1504ED8 /* SystemPromptUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97F52302E677022290AB7DB7 /* SystemPromptUITests.swift */; };
 		ECB9A3F9095A135C08C70B4B /* MotionScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBBDB6B79A7DFC25BC4B8E81 /* MotionScreen.swift */; };
 		EE0567BBE873866A6FEF32CA /* RefreshScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10C1D09B8A991383C996B541 /* RefreshScreen.swift */; };
-		EF67D45489D1F3C2BDA01E89 /* TestCommonsXCUI in Frameworks */ = {isa = PBXBuildFile; productRef = 597D47D1117A22A752AC720A /* TestCommonsXCUI */; };
+		EF67D45489D1F3C2BDA01E89 /* SwiftTestCommonsXCUI in Frameworks */ = {isa = PBXBuildFile; productRef = BADB4FC43410D3C74D972A29 /* SwiftTestCommonsXCUI */; };
 		EFD35E6F8DD57B8B58F8DE5B /* DeviceUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CA3140472954093D7BDD134 /* DeviceUITests.swift */; };
 		FAACB6AE45AB77F0F31C4A47 /* TextScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D0C655A29EF21A74CE99C3B /* TextScreen.swift */; };
 /* End PBXBuildFile section */
@@ -63,6 +64,7 @@
 		2614152296DD117F987CE19B /* WaitUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WaitUITests.swift; sourceTree = "<group>"; };
 		2C2F88BA03E529BC2B2A3E2F /* EnvironmentScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnvironmentScreen.swift; sourceTree = "<group>"; };
 		2FAB8309810A1C6536E6C457 /* LaunchConfigurationUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchConfigurationUITests.swift; sourceTree = "<group>"; };
+		3466F592679A6F16F1D4FB5D /* SheetListScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SheetListScreen.swift; sourceTree = "<group>"; };
 		3625E9AD85067CCCAB87B2D3 /* DiagnosticsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticsUITests.swift; sourceTree = "<group>"; };
 		4CA3140472954093D7BDD134 /* DeviceUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceUITests.swift; sourceTree = "<group>"; };
 		50B47EEAC8740D27D8EFD206 /* FixtureLaunch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FixtureLaunch.swift; sourceTree = "<group>"; };
@@ -95,8 +97,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				8EC26E06415E08BBCBB139A3 /* TestCommons in Frameworks */,
-				EF67D45489D1F3C2BDA01E89 /* TestCommonsXCUI in Frameworks */,
+				8EC26E06415E08BBCBB139A3 /* SwiftTestCommons in Frameworks */,
+				EF67D45489D1F3C2BDA01E89 /* SwiftTestCommonsXCUI in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -104,7 +106,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				707EEA94FEDA785703EF30B8 /* TestCommonsUI in Frameworks */,
+				707EEA94FEDA785703EF30B8 /* SwiftTestCommonsUI in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -161,6 +163,7 @@
 				10C1D09B8A991383C996B541 /* RefreshScreen.swift */,
 				D34496B3932375C4B52EDF40 /* RowScreen.swift */,
 				A1940BFBA9D88517D571E555 /* SelectionScreen.swift */,
+				3466F592679A6F16F1D4FB5D /* SheetListScreen.swift */,
 				9C4B69A1CE679F2BCA39AB42 /* SplitScrollScreen.swift */,
 				E6E5A79579A0D5BAF7DA20FF /* StatesScreen.swift */,
 				1D0C655A29EF21A74CE99C3B /* TextScreen.swift */,
@@ -222,7 +225,7 @@
 			);
 			name = UITestHostUnitTests;
 			packageProductDependencies = (
-				34D70F9B775362D094524503 /* TestCommonsUI */,
+				1EF8A522E035298982FCD0F3 /* SwiftTestCommonsUI */,
 			);
 			productName = UITestHostUnitTests;
 			productReference = B05C12C834625D9CFC8C944F /* UITestHostUnitTests.xctest */;
@@ -242,8 +245,8 @@
 			);
 			name = UITestHostUITests;
 			packageProductDependencies = (
-				FAD073F389B27B24B0192A47 /* TestCommons */,
-				597D47D1117A22A752AC720A /* TestCommonsXCUI */,
+				84FC5F40E75398E8E393D177 /* SwiftTestCommons */,
+				BADB4FC43410D3C74D972A29 /* SwiftTestCommonsXCUI */,
 			);
 			productName = UITestHostUITests;
 			productReference = CB365EE1834E9AF0558F2FF2 /* UITestHostUITests.xctest */;
@@ -302,6 +305,7 @@
 				EE0567BBE873866A6FEF32CA /* RefreshScreen.swift in Sources */,
 				89EA1941C02732E2F72B68C5 /* RowScreen.swift in Sources */,
 				C27ADE7FADE30FFA436CED79 /* SelectionScreen.swift in Sources */,
+				735CBD3CF900A4377B15F62B /* SheetListScreen.swift in Sources */,
 				A867D97FD43DC434A6ECFDD0 /* SplitScrollScreen.swift in Sources */,
 				B88D0F8EE36093BCD31AAB3A /* StatesScreen.swift in Sources */,
 				FAACB6AE45AB77F0F31C4A47 /* TextScreen.swift in Sources */,
@@ -630,17 +634,17 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		34D70F9B775362D094524503 /* TestCommonsUI */ = {
+		1EF8A522E035298982FCD0F3 /* SwiftTestCommonsUI */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = TestCommonsUI;
+			productName = SwiftTestCommonsUI;
 		};
-		597D47D1117A22A752AC720A /* TestCommonsXCUI */ = {
+		84FC5F40E75398E8E393D177 /* SwiftTestCommons */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = TestCommonsXCUI;
+			productName = SwiftTestCommons;
 		};
-		FAD073F389B27B24B0192A47 /* TestCommons */ = {
+		BADB4FC43410D3C74D972A29 /* SwiftTestCommonsXCUI */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = TestCommons;
+			productName = SwiftTestCommonsXCUI;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

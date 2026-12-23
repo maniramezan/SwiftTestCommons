@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import TestCommons
+import SwiftTestCommons
 import UserDefault
 
 private enum FixtureMode: String, Codable { case first, second }

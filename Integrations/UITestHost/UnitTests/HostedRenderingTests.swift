@@ -1,6 +1,6 @@
 import SwiftUI
 import Testing
-import TestCommonsUI
+import SwiftTestCommonsUI
 
 /// Exercises the UIKit side of `HostedView`, which draws only inside a host application.
 ///
@@ -36,7 +36,7 @@ struct HostedRenderingTests {
         let hosted = HostedView(Color.red, size: size, scale: scale)
         defer { hosted.close() }
         #expect(try hosted.render().pixelSize == CGSize(width: 40 * scale, height: 20 * scale))
-        #expect(try hosted.rendersDifferently(from: blank))
+        #expect(try !hosted.matches(blank))
         #expect(try hosted.waitForStableRender() == hosted.render())
     }
 

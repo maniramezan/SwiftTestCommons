@@ -7,7 +7,7 @@ options:
     iOS: "18.0"
   createIntermediateGroups: true
 packages:
-  TestCommons:
+  SwiftTestCommons:
     path: ../..
 settings:
   base:
@@ -35,23 +35,23 @@ targets:
     sources: [UITests]
     dependencies:
       - target: UITestHost
-      - package: TestCommons
-        product: TestCommons
-      - package: TestCommons
-        product: TestCommonsXCUI
+      - package: SwiftTestCommons
+        product: SwiftTestCommons
+      - package: SwiftTestCommons
+        product: SwiftTestCommonsXCUI
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.testcommons.UITestHostUITests
         TEST_TARGET_NAME: UITestHost
-  # Runs TestCommonsUI inside the app, because UIKit draws hosted views only in a host application.
+  # Runs SwiftTestCommonsUI inside the app, because UIKit draws hosted views only in a host application.
   UITestHostUnitTests:
     type: bundle.unit-test
     platform: iOS
     sources: [UnitTests]
     dependencies:
       - target: UITestHost
-      - package: TestCommons
-        product: TestCommonsUI
+      - package: SwiftTestCommons
+        product: SwiftTestCommonsUI
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.testcommons.UITestHostUnitTests
