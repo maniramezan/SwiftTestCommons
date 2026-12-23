@@ -22,25 +22,26 @@ let automationSettings: [SwiftSetting] = [
 ]
 
 let package = Package(
-    name: "TestCommons",
+    name: "SwiftTestCommons",
     platforms: [.macOS(.v15), .iOS(.v18), .tvOS(.v18), .visionOS(.v2), .watchOS(.v11)],
     products: [
         // Helpers with no testing-framework imports. Safe to link into a shipping
         // binary, such as a device-automation tool.
-        .library(name: "TestCommons", targets: ["TestCommons"]),
+        .library(name: "SwiftTestCommons", targets: ["SwiftTestCommons"]),
         // XCUITest helpers. Link into UI test targets only.
-        .library(name: "TestCommonsXCUI", targets: ["TestCommonsXCUI"]),
+        .library(name: "SwiftTestCommonsXCUI", targets: ["SwiftTestCommonsXCUI"]),
         // SwiftUI hosting and rendering helpers. Link into hosted-view test targets.
-        .library(name: "TestCommonsUI", targets: ["TestCommonsUI"]),
+        .library(name: "SwiftTestCommonsUI", targets: ["SwiftTestCommonsUI"]),
     ],
     targets: [
-        .target(name: "TestCommons"),
-        .target(name: "TestCommonsUI", swiftSettings: hostingSettings),
-        .testTarget(name: "TestCommonsUITests", dependencies: ["TestCommonsUI"], swiftSettings: hostingSettings),
-        .target(name: "TestCommonsXCUI", dependencies: ["TestCommons"], swiftSettings: automationSettings),
-        .testTarget(name: "TestCommonsTests", dependencies: ["TestCommons"]),
+        .target(name: "SwiftTestCommons"),
+        .target(name: "SwiftTestCommonsUI", swiftSettings: hostingSettings),
         .testTarget(
-            name: "TestCommonsXCUITests", dependencies: ["TestCommons", "TestCommonsXCUI"],
+            name: "SwiftTestCommonsUITests", dependencies: ["SwiftTestCommonsUI"], swiftSettings: hostingSettings),
+        .target(name: "SwiftTestCommonsXCUI", dependencies: ["SwiftTestCommons"], swiftSettings: automationSettings),
+        .testTarget(name: "SwiftTestCommonsTests", dependencies: ["SwiftTestCommons"]),
+        .testTarget(
+            name: "SwiftTestCommonsXCUITests", dependencies: ["SwiftTestCommons", "SwiftTestCommonsXCUI"],
             swiftSettings: automationSettings),
     ],
     swiftLanguageModes: [.v6]

@@ -18,6 +18,8 @@ struct FixtureScreen: View {
         case "environment": EnvironmentScreen()
         case "audit": AuditScreen()
         case "prompts": PromptsScreen()
+        case "sheet-list": SheetListScreen()
+        case "bottom-bars": BottomBarsScreen()
         default: Text("Unknown fixture screen").accessibilityIdentifier("unknown")
         }
     }

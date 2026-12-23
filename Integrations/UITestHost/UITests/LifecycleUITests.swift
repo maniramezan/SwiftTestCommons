@@ -1,4 +1,4 @@
-import TestCommonsXCUI
+import SwiftTestCommonsXCUI
 import XCTest
 
 final class LifecycleUITests: XCTestCase {
