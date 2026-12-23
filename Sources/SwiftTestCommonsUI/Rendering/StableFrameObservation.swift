@@ -21,24 +21,21 @@
     }
 
     /// The asynchronous form of ``observeStableFrame(timing:now:pause:capture:)``: it suspends
-    /// between samples, which leaves the main actor free, and stops when the task is cancelled.
+    /// between samples, which leaves the main actor free, and throws `CancellationError` when the
+    /// task is cancelled.
     @MainActor
     func observeStableFrame(
         timing: StableFrameTiming, now: () -> ContinuousClock.Instant = { ContinuousClock.now },
         pause: (ContinuousClock.Instant) async throws -> Void = { try await Task.sleep(until: $0, clock: .continuous) },
         capture: (inout RenderedFrame?) throws(RenderingError) -> Void
-    ) async throws(RenderingError) -> RenderedFrame {
+    ) async throws -> RenderedFrame {
         var tracker = StableFrameTracker(timing: timing, start: now())
         while true {
+            try Task.checkCancellation()
             if let frame = try tracker.sample(capture) {
                 return frame
             }
-            let next = try tracker.nextSample(after: now())
-            do {
-                try await pause(next)
-            } catch {
-                throw .cancelled
-            }
+            try await pause(try tracker.nextSample(after: now()))
         }
     }
 

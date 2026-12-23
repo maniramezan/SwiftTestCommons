@@ -135,12 +135,46 @@ struct Item: Codable, Equatable {
 }
 ```
 
+A route's path must match exactly, including a trailing slash.
+
 To compute an outcome from the request, pass a `handler`. For code that builds its own session,
 or a test that needs a session delegate, create the session from
 ``StubbedURLSession/configuration`` and invalidate it before the stub ends.
 
 On Linux, set headers and `httpBody` on the request itself; FoundationNetworking hides session
 headers and upload-task bodies from the stub.
+
+### Check what a redirect sends
+
+``StubOutcome/redirect(to:statusCode:)`` prepares the next request by the rules of
+`URLSession` on Apple platforms, so inspect ``StubbedURLSession/requests`` to see what reaches the
+new location. An `Authorization` header set on the request does not survive a redirect:
+
+```swift
+import Foundation
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+import Testing
+import SwiftTestCommons
+
+@Test func credentialsAreNotForwarded() async throws {
+    let url = try #require(URL(string: "https://example.test/download"))
+    let mirror = try #require(URL(string: "https://mirror.example.test/file"))
+    try await withStubbedURLSession(outcomes: [.redirect(to: mirror), .text("contents")]) { stub in
+        var request = URLRequest(url: url)
+        request.setValue("Bearer token", forHTTPHeaderField: "Authorization")
+        _ = try await stub.session.data(for: request)
+        #expect(stub.requests.map(\.url) == [url, mirror])
+        #expect(stub.lastRequest?.value(forHTTPHeaderField: "Authorization") == nil)
+    }
+}
+```
+
+The stub is stricter in one way: it also removes a `Cookie` header set on the request when the redirect
+leaves the origin. `URLSession` forwards that cookie, so a passing test does not prove that your app
+withholds it; remove it in the app's redirect delegate. Values in `httpAdditionalHeaders` are sent to
+every host. The case's documentation lists every rule and how Linux differs.
 
 ### Stream a response
 
@@ -207,11 +241,11 @@ import SwiftTestCommons
 
 Sleep on a ``ManualClock`` inside the handler to simulate latency deterministically.
 
-### Share the route pool
+### Share the session pool
 
-Each live stub occupies one of ``StubbedURLSession/maximumConcurrentSessions`` routes. Creating a
-stub waits for a free route, ten seconds by default, and then throws
-``StubbedURLSession/PoolExhausted``. The scoped functions return a route before they finish. When
+Each live stub occupies one of ``StubbedURLSession/maxConcurrentSessions`` slots. Creating a
+stub waits for a free slot, ten seconds by default, and then throws
+``StubbedURLSession/PoolExhausted``. The scoped functions return a slot before they finish. When
 you create a ``StubbedURLSession`` directly, keep it alive while its session is in use and end it
 with ``StubbedURLSession/release()``.
 

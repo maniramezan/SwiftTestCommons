@@ -34,8 +34,8 @@ struct ReadingOrderTests {
     @Test("Row tolerance is honoured")
     func rowTolerance() {
         let nudged = right.offsetBy(dx: 0, dy: 3)
-        #expect(!ReadingOrder.sharesRow(left, nudged))
-        #expect(ReadingOrder.sharesRow(left, nudged, tolerance: 5))
+        #expect(!ReadingOrder.follows(nudged, left, in: .leftToRight))
+        #expect(ReadingOrder.follows(nudged, left, in: .leftToRight, rowTolerance: 5))
     }
 
     @Test("The first adjacent pair skips a row break")
@@ -64,40 +64,28 @@ struct ReadingOrderTests {
     @Test("Rows compare centers rather than top edges")
     func centersDefineRows() {
         let taller = CGRect(x: 50, y: 90, width: 20, height: 60)
-        #expect(ReadingOrder.sharesRow(left, taller))
         #expect(ReadingOrder.follows(taller, left, in: .leftToRight))
         let sameTop = CGRect(x: 50, y: 100, width: 20, height: 60)
-        #expect(ReadingOrder.sharesRow(left, sameTop) == false)
+        #expect(!ReadingOrder.follows(sameTop, left, in: .leftToRight))
     }
 
     @Test("Tolerance boundary is inclusive")
     func toleranceBoundary() {
         let shifted = right.offsetBy(dx: 0, dy: 1)
-        #expect(ReadingOrder.sharesRow(left, shifted))
         #expect(ReadingOrder.follows(shifted, left, in: .leftToRight))
-        #expect(ReadingOrder.sharesRow(left, shifted, tolerance: 0.99) == false)
         #expect(ReadingOrder.follows(shifted, left, in: .leftToRight, rowTolerance: 0.99) == false)
         #expect(ReadingOrder.defaultRowTolerance == 1)
     }
 
     @Test("A zero tolerance matches identical vertical centers")
     func zeroTolerance() {
-        #expect(ReadingOrder.sharesRow(left, right, tolerance: 0))
         #expect(ReadingOrder.follows(right, left, in: .leftToRight, rowTolerance: 0))
-        #expect(ReadingOrder.sharesRow(left, right.offsetBy(dx: 0, dy: 0.25), tolerance: 0) == false)
-    }
-
-    @Test("Row checks agree with FrameGeometry")
-    func rowsMatchFrameGeometry() {
-        for offset in [CGFloat(0), 0.5, 1, 1.5, 3] {
-            let moved = right.offsetBy(dx: 0, dy: offset)
-            #expect(ReadingOrder.sharesRow(left, moved) == FrameGeometry.sharesRow(left, moved))
-        }
+        let nudged = right.offsetBy(dx: 0, dy: 0.25)
+        #expect(!ReadingOrder.follows(nudged, left, in: .leftToRight, rowTolerance: 0))
     }
 
     @Test(arguments: [CGFloat(-1), .infinity, .nan])
     func invalidToleranceDoesNotMatch(tolerance: CGFloat) {
-        #expect(ReadingOrder.sharesRow(left, right, tolerance: tolerance) == false)
         #expect(ReadingOrder.follows(right, left, in: .leftToRight, rowTolerance: tolerance) == false)
     }
 
@@ -108,8 +96,6 @@ struct ReadingOrderTests {
         CGRect(x: 50, y: 100, width: 40, height: 0),
     ])
     func invalidFramesDoNotMatch(frame: CGRect) {
-        #expect(ReadingOrder.sharesRow(left, frame) == false)
-        #expect(ReadingOrder.sharesRow(frame, left) == false)
         #expect(ReadingOrder.follows(frame, left, in: .leftToRight) == false)
         #expect(ReadingOrder.follows(left, frame, in: .rightToLeft) == false)
     }

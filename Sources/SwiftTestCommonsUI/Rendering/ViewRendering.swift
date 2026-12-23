@@ -27,8 +27,8 @@
     /// - ``pngData(of:scale:)``
     ///
     /// ### Waiting for a caller-owned view
-    /// - ``waitForStableRender(_:scale:timeout:minimumFrames:requiredStableFrames:pollInterval:)-6p1e1``
-    /// - ``waitForStableRender(_:scale:timeout:minimumFrames:requiredStableFrames:pollInterval:)-9nkwn``
+    /// - ``waitForStableRender(_:scale:timeout:minFrames:requiredStableFrames:pollInterval:)-2hxhj``
+    /// - ``waitForStableRender(_:scale:timeout:minFrames:requiredStableFrames:pollInterval:)-5v5vp``
     @MainActor
     public enum ViewRendering {
         /// Renders SwiftUI content offscreen with `ImageRenderer`, without a window.
@@ -49,7 +49,9 @@
             rendering content: Content, size: CGSize, scale: CGFloat = 1,
             appearance: RenderAppearance = RenderAppearance()
         ) throws(RenderingError) -> RenderedFrame {
-            precondition(size.width.isFinite && size.height.isFinite && size.width > 0 && size.height > 0)
+            precondition(
+                size.width.isFinite && size.height.isFinite && size.width > 0 && size.height > 0,
+                "A render size must be finite and positive")
             let root = RenderRoot(content: content, appearance: appearance)
             return try offscreenFrame(root.frame(width: size.width, height: size.height), scale: scale)
         }
@@ -71,7 +73,7 @@
             rendering content: Content, fittingWidth width: CGFloat, scale: CGFloat = 1,
             appearance: RenderAppearance = RenderAppearance()
         ) throws(RenderingError) -> RenderedFrame {
-            precondition(width.isFinite && width > 0)
+            precondition(width.isFinite && width > 0, "A render width must be finite and positive")
             let root = RenderRoot(content: content, appearance: appearance)
             return try offscreenFrame(
                 root.frame(width: width).fixedSize(horizontal: false, vertical: true), scale: scale)
@@ -123,7 +125,7 @@
         static func offscreenFrame<Content: View>(
             _ content: Content, scale: CGFloat
         ) throws(RenderingError) -> RenderedFrame {
-            precondition(scale.isFinite && scale > 0)
+            precondition(scale.isFinite && scale > 0, "A render scale must be finite and positive")
             var storage: RenderedFrame?
             var failure: RenderingError? = .captureFailed
             // `ImageRenderer.cgImage` reuses an uncleared buffer, so transparent pixels can keep a
@@ -205,7 +207,7 @@
             ///     display's scale. Samples always use one pixel per point.
             ///   - timeout: The time budget. The default suits local layout and rendering; pass
             ///     your own for content that depends on slower work. A zero timeout takes one sample.
-            ///   - minimumFrames: The number of samples required before success.
+            ///   - minFrames: The number of samples required before success.
             ///   - requiredStableFrames: The number of consecutive identical frames required.
             ///   - pollInterval: The interval between samples.
             /// - Returns: The stable frame at `scale`.
@@ -216,12 +218,12 @@
             @discardableResult
             public static func waitForStableRender(
                 _ view: RenderableView, scale: CGFloat? = nil, timeout: Duration = .seconds(5),
-                minimumFrames: Int = 3, requiredStableFrames: Int = 3,
+                minFrames: Int = 3, requiredStableFrames: Int = 3,
                 pollInterval: Duration = .seconds(1.0 / 60)
             ) throws(RenderingError) -> RenderedFrame {
                 let sample = try observeStableFrame(
                     timing: StableFrameTiming(
-                        timeout: timeout, minimumFrames: minimumFrames,
+                        timeout: timeout, minFrames: minFrames,
                         requiredStableFrames: requiredStableFrames, pollInterval: pollInterval)
                 ) { storage throws(RenderingError) in
                     try capture(view, scale: 1, into: &storage)
@@ -239,24 +241,24 @@
             ///     display's scale. Samples always use one pixel per point.
             ///   - timeout: The time budget. The default suits local layout and rendering; pass
             ///     your own for content that depends on slower work. A zero timeout takes one sample.
-            ///   - minimumFrames: The number of samples required before success.
+            ///   - minFrames: The number of samples required before success.
             ///   - requiredStableFrames: The number of consecutive identical frames required.
             ///   - pollInterval: The interval between samples.
             /// - Returns: The stable frame at `scale`.
             /// - Throws: ``RenderingError/unstable`` when frames still changed at the deadline,
-            ///   ``RenderingError/cancelled`` when the task is cancelled, or the error of the last
-            ///   sample when it could not be captured.
+            ///   the error of the last sample when it could not be captured, or `CancellationError`
+            ///   when the task is cancelled.
             /// - Precondition: `scale` is nil or finite and positive, `timeout` is not negative, and
             ///   the other values are positive.
             @discardableResult
             public static func waitForStableRender(
                 _ view: RenderableView, scale: CGFloat? = nil, timeout: Duration = .seconds(5),
-                minimumFrames: Int = 3, requiredStableFrames: Int = 3,
+                minFrames: Int = 3, requiredStableFrames: Int = 3,
                 pollInterval: Duration = .seconds(1.0 / 60)
-            ) async throws(RenderingError) -> RenderedFrame {
+            ) async throws -> RenderedFrame {
                 let sample = try await observeStableFrame(
                     timing: StableFrameTiming(
-                        timeout: timeout, minimumFrames: minimumFrames,
+                        timeout: timeout, minFrames: minFrames,
                         requiredStableFrames: requiredStableFrames, pollInterval: pollInterval)
                 ) { storage throws(RenderingError) in
                     try capture(view, scale: 1, into: &storage)
@@ -268,7 +270,7 @@
             static func capture(
                 _ view: RenderableView, scale: CGFloat?, into storage: inout RenderedFrame?
             ) throws(RenderingError) {
-                precondition(scale.map { $0.isFinite && $0 > 0 } ?? true)
+                precondition(scale.map { $0.isFinite && $0 > 0 } ?? true, "A render scale must be finite and positive")
                 #if HOSTING_APPKIT
                     view.layoutSubtreeIfNeeded()
                     let bounds = view.bounds

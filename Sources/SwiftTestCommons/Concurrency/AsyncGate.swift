@@ -43,7 +43,7 @@ public final class AsyncGate: Sendable {
 
     /// Suspends until opened, or throws when the calling task is cancelled.
     /// - Throws: `CancellationError` if cancellation wins registration or delivery.
-    public func wait() async throws {
+    public func wait() async throws(CancellationError) {
         try await WaiterRegistry<Void>.suspend { id, continuation in
             let admission = state.withLock { state in
                 let isOpen = state.isOpen
@@ -60,10 +60,13 @@ public final class AsyncGate: Sendable {
             }
             return waiter
         }
-        try Task.checkCancellation()
+        // Cancellation can arrive after the gate resumed this caller.
+        if Task.isCancelled { throw CancellationError() }
     }
 
-    /// Opens the gate permanently and resumes all registered callers.
+    /// Opens the gate permanently and resumes all registered callers in the order they began waiting.
+    ///
+    /// The resumed tasks then run concurrently unless they share a serial executor.
     public func open() {
         let waiters = state.withLock { state in
             state.isOpen = true
@@ -72,7 +75,7 @@ public final class AsyncGate: Sendable {
         if !waiters.isEmpty {
             changes.notify()
         }
-        for waiter in waiters { waiter.continuation.resume() }
+        for waiter in waiters { waiter.resume() }
     }
 
     /// Waits in real time until at least `count` callers are suspended in ``wait()``.

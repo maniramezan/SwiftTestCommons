@@ -29,7 +29,7 @@ Every timeout and duration is a `Duration`, measured in real time on a monotonic
 negative. The rules are the same throughout:
 
 - Waits for one test double or coordination type to change default to two seconds.
-- Creating a ``StubbedURLSession`` defaults to ten seconds, because a free route depends on other
+- Creating a ``StubbedURLSession`` defaults to ten seconds, because a free slot depends on other
   tests finishing.
 - Functions that observe your own code, such as ``waitUntil(timeout:pollInterval:isolation:_:)`` and
   ``observeStream(_:maxCount:timeout:until:)``, require a timeout.

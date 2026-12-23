@@ -12,6 +12,7 @@ concurrency:
 
 env:
   XCODE_VERSION: '26.6'
+  # Two simulators share each test run, so no test runs twice.
   SIMULATOR_A: 'platform=iOS Simulator,name=iPhone 17,OS=latest'
   SIMULATOR_B: 'platform=iOS Simulator,name=iPhone 17 Pro,OS=latest'
   # One DerivedData folder per job, so later steps reuse what earlier steps built.
@@ -123,7 +124,7 @@ jobs:
 
       - name: Prepare both simulators concurrently
         if: ${{ !cancelled() }}
-        timeout-minutes: 10
+        timeout-minutes: 15
         run: |
           prepare_simulator() {
             local destination="$1" name udid
@@ -158,8 +159,9 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           xcodebuild test-without-building -scheme SwiftTestCommons-Package \
-            -destination "$SIMULATOR_A" \
-            -parallel-testing-enabled NO \
+            -destination "$SIMULATOR_A" -destination "$SIMULATOR_B" \
+            -parallel-testing-enabled YES -parallel-testing-worker-count 2 \
+            -parallelize-tests-among-destinations \
             -derivedDataPath "$DERIVED_DATA" \
             -resultBundlePath PackageTests.xcresult
 

@@ -52,7 +52,7 @@ assert(violation == nil)
 assert(ReadingOrder.firstViolation(in: toolbarItems, direction: .rightToLeft) == 1)
 ```
 
-Use ``ReadingOrder/sharesRow(_:_:tolerance:)`` when only the row matters.
+Use ``FrameGeometry/sharesRow(_:_:tolerance:)`` when only the row matters.
 
 ### Select a pair in a grid
 

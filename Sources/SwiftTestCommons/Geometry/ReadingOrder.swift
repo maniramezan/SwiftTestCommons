@@ -8,14 +8,13 @@
 ///
 /// Everything here works on `CGRect`s, so the same check backs XCUITest, hosted-view tests, and
 /// tools that read frames off a device. Frames use screen coordinates: x grows to the right.
-/// Row tolerances are inclusive, as in ``FrameGeometry``.
+/// Rows are decided by ``FrameGeometry/sharesRow(_:_:tolerance:)``, so row tolerances are inclusive.
 ///
 /// Available on every platform the package supports, including Linux.
 ///
 /// ## Topics
 ///
 /// ### Comparing frames
-/// - ``sharesRow(_:_:tolerance:)``
 /// - ``follows(_:_:in:rowTolerance:)``
 /// - ``defaultRowTolerance``
 ///
@@ -27,23 +26,6 @@
 public enum ReadingOrder {
     /// Frames whose vertical centers differ by at most this many points share a row.
     public static let defaultRowTolerance: CGFloat = 1
-
-    /// Whether `a` and `b` sit on the same row.
-    ///
-    /// Equivalent to ``FrameGeometry/sharesRow(_:_:tolerance:)`` with ``defaultRowTolerance``
-    /// as the default. Frames must be finite and nonempty, and the tolerance finite and
-    /// nonnegative. The tolerance boundary is inclusive.
-    ///
-    /// - Parameters:
-    ///   - a: A frame in the same screen-coordinate space as `b`.
-    ///   - b: The other frame to compare.
-    ///   - tolerance: The inclusive maximum distance between vertical centers, in points.
-    /// - Returns: Whether both frames are usable and their vertical centers are at most `tolerance` apart.
-    public static func sharesRow(
-        _ a: CGRect, _ b: CGRect, tolerance: CGFloat = defaultRowTolerance
-    ) -> Bool {
-        FrameGeometry.sharesRow(a, b, tolerance: tolerance)
-    }
 
     /// Whether `second` comes after `first` when reading in `direction`.
     ///
@@ -62,7 +44,7 @@ public enum ReadingOrder {
         _ second: CGRect, _ first: CGRect, in direction: ReadingDirection,
         rowTolerance: CGFloat = defaultRowTolerance
     ) -> Bool {
-        guard sharesRow(first, second, tolerance: rowTolerance) else {
+        guard FrameGeometry.sharesRow(first, second, tolerance: rowTolerance) else {
             return false
         }
         switch direction {
@@ -93,7 +75,7 @@ public enum ReadingOrder {
         for key in frames.keys.sorted() {
             let next = successor(key)
             guard next > key, let first = frames[key], let second = frames[next],
-                sharesRow(first, second, tolerance: rowTolerance)
+                FrameGeometry.sharesRow(first, second, tolerance: rowTolerance)
             else {
                 continue
             }

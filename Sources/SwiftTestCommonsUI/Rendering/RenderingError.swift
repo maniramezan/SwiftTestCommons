@@ -3,8 +3,9 @@
 
     /// Why a render, capture, wait, or comparison produced no result.
     ///
-    /// Every throwing API in this product throws this type, so a test can tell a closed host
-    /// from a missing host application or an image that could not be decoded.
+    /// Every failure in this product is reported with this type, so a test can tell a closed host
+    /// from a missing host application or an image that could not be decoded. An asynchronous wait
+    /// whose task is cancelled throws `CancellationError` instead, like any other wait.
     ///
     /// ## Topics
     ///
@@ -16,7 +17,6 @@
     ///
     /// ### Waiting failures
     /// - ``unstable``
-    /// - ``cancelled``
     ///
     /// ### Image failures
     /// - ``encodingFailed``
@@ -40,8 +40,6 @@
         case captureFailed
         /// Consecutive frames kept changing until the timeout, as an animated view's do.
         case unstable
-        /// The task was cancelled while an asynchronous wait was suspended.
-        case cancelled
         /// The pixels could not be encoded as an image.
         case encodingFailed
         /// The bytes are not an image that ImageIO can decode.
@@ -63,8 +61,6 @@
                 "The platform could not create or fill the bitmap for the capture."
             case .unstable:
                 "Consecutive rendered frames kept changing until the timeout."
-            case .cancelled:
-                "The task was cancelled while waiting for a stable render."
             case .encodingFailed:
                 "The pixels could not be encoded as an image."
             case .decodingFailed:

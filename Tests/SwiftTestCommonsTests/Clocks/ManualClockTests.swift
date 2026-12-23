@@ -169,6 +169,24 @@ struct ManualClockTests {
         #expect(clock.sleeperCount == 0)
     }
 
+    @Test func sleepersResumeByDeadlineThenByRegistration() async throws {
+        let clock = ManualClock()
+        let executor = SerialTaskExecutor()
+        let resumed = CallRecorder<Int>()
+        var sleepers: [Task<Void, any Error>] = []
+        for (index, seconds) in [3, 1, 2, 1, 3, 1, 2, 1].enumerated() {
+            sleepers.append(
+                Task(executorPreference: executor) {
+                    try await clock.sleep(for: .seconds(seconds))
+                    resumed.record(index)
+                })
+            try await clock.waitForSleepers(index + 1)
+        }
+        clock.advance(by: .seconds(3))
+        for sleeper in sleepers { try await sleeper.value }
+        #expect(resumed.calls == [1, 3, 5, 7, 2, 6, 0, 4])
+    }
+
     @Test func dateProvidersFollowManualTime() {
         let clock = ManualClock()
         let start = Date(timeIntervalSince1970: 86_400)

@@ -35,6 +35,37 @@ struct FixtureDirectoryTests {
         }
     }
 
+    @Test(arguments: ["link", "link/new.txt", "dangling"])
+    func linksOutOfTheRootAreRejectedEvenWithoutADestination(name: String) throws {
+        try withTemporaryDirectory { directory in
+            try directory.write("outside", named: "outside/secret.txt")
+            let root = try directory.write("inside", named: "root/fixture.txt").deletingLastPathComponent()
+            for (link, destination) in [("link", "../outside"), ("dangling", "../outside/missing")] {
+                try FileManager.default.createSymbolicLink(
+                    atPath: root.appendingPathComponent(link).path, withDestinationPath: destination)
+            }
+            let fixtures = FixtureDirectory(root: root)
+            #expect(try fixtures.text(named: "fixture.txt") == "inside")
+            #expect(throws: CocoaError(.fileReadInvalidFileName)) { try fixtures.url(named: name) }
+        }
+    }
+
+    @Test func retargetingTheRootChangesSubsequentLookups() throws {
+        try withTemporaryDirectory { directory in
+            let first = try directory.write("first", named: "first/item").deletingLastPathComponent()
+            let second = try directory.write("second", named: "second/item").deletingLastPathComponent()
+            let link = directory.url.appendingPathComponent("current")
+            let manager = FileManager.default
+            try manager.createSymbolicLink(at: link, withDestinationURL: first)
+            let fixtures = FixtureDirectory(root: link)
+            #expect(try fixtures.text(named: "item") == "first")
+            try manager.removeItem(at: link)
+            #expect(throws: CocoaError.self) { try fixtures.text(named: "item") }
+            try manager.createSymbolicLink(at: link, withDestinationURL: second)
+            #expect(try fixtures.text(named: "item") == "second")
+        }
+    }
+
     @Test func jsonFixturesUseTheSuppliedDecoder() throws {
         try withTemporaryDirectory { directory in
             try directory.write(#"{"item_name":"first"}"#, named: "item.json")

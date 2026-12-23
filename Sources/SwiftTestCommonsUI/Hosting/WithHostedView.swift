@@ -15,10 +15,11 @@
     /// - Throws: Any error thrown by `body`.
     /// - Precondition: `size` is finite and positive, and `scale` is nil or finite and positive.
     @MainActor
-    public func withHostedView<Content: View, Result>(
+    public func withHostedView<Content: View, Output, Failure: Error>(
         _ content: Content, size: CGSize, visible: Bool = true, scale: CGFloat? = nil,
-        appearance: RenderAppearance = RenderAppearance(), _ body: @MainActor (HostedView<Content>) throws -> Result
-    ) rethrows -> Result {
+        appearance: RenderAppearance = RenderAppearance(),
+        _ body: @MainActor (HostedView<Content>) throws(Failure) -> Output
+    ) throws(Failure) -> Output {
         let hosted = HostedView(content, size: size, visible: visible, scale: scale, appearance: appearance)
         defer { hosted.close() }
         return try body(hosted)
@@ -39,11 +40,11 @@
     /// - Throws: Any error thrown by `body`.
     /// - Precondition: `size` is finite and positive, and `scale` is nil or finite and positive.
     @MainActor
-    public func withHostedView<Content: View, Result>(
+    public func withHostedView<Content: View, Output, Failure: Error>(
         _ content: Content, size: CGSize, visible: Bool = true, scale: CGFloat? = nil,
         appearance: RenderAppearance = RenderAppearance(),
-        _ body: @MainActor (HostedView<Content>) async throws -> Result
-    ) async rethrows -> Result {
+        _ body: @MainActor (HostedView<Content>) async throws(Failure) -> Output
+    ) async throws(Failure) -> Output {
         let hosted = HostedView(content, size: size, visible: visible, scale: scale, appearance: appearance)
         defer { hosted.close() }
         return try await body(hosted)
@@ -64,10 +65,10 @@
     ///   error thrown by `body`.
     /// - Precondition: `width` is finite and positive, and `scale` is nil or finite and positive.
     @MainActor
-    public func withHostedView<Content: View, Result>(
+    public func withHostedView<Content: View, Output>(
         _ content: Content, fittingWidth width: CGFloat, visible: Bool = true, scale: CGFloat? = nil,
-        appearance: RenderAppearance = RenderAppearance(), _ body: @MainActor (HostedView<Content>) throws -> Result
-    ) throws -> Result {
+        appearance: RenderAppearance = RenderAppearance(), _ body: @MainActor (HostedView<Content>) throws -> Output
+    ) throws -> Output {
         let hosted = try HostedView(
             content, fittingWidth: width, visible: visible, scale: scale, appearance: appearance)
         defer { hosted.close() }
@@ -91,11 +92,11 @@
     ///   error thrown by `body`.
     /// - Precondition: `width` is finite and positive, and `scale` is nil or finite and positive.
     @MainActor
-    public func withHostedView<Content: View, Result>(
+    public func withHostedView<Content: View, Output>(
         _ content: Content, fittingWidth width: CGFloat, visible: Bool = true, scale: CGFloat? = nil,
         appearance: RenderAppearance = RenderAppearance(),
-        _ body: @MainActor (HostedView<Content>) async throws -> Result
-    ) async throws -> Result {
+        _ body: @MainActor (HostedView<Content>) async throws -> Output
+    ) async throws -> Output {
         let hosted = try HostedView(
             content, fittingWidth: width, visible: visible, scale: scale, appearance: appearance)
         defer { hosted.close() }

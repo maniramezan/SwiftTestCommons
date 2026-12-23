@@ -47,8 +47,8 @@ separate `SwiftTestCommons` product for reading-order checks, dependency spies, 
 ### Hosting in a window
 
 - ``HostedView``
-- ``withHostedView(_:size:visible:scale:appearance:_:)-2l8ej``
-- ``withHostedView(_:size:visible:scale:appearance:_:)-6fdxl``
+- ``withHostedView(_:size:visible:scale:appearance:_:)-6svbh``
+- ``withHostedView(_:size:visible:scale:appearance:_:)-8z22e``
 - ``withHostedView(_:fittingWidth:visible:scale:appearance:_:)-2wf64``
 - ``withHostedView(_:fittingWidth:visible:scale:appearance:_:)-8mwas``
 
@@ -56,10 +56,8 @@ separate `SwiftTestCommons` product for reading-order checks, dependency spies, 
 
 - ``ViewRendering``
 - ``RenderableView``
-
-### Controlling the appearance
-
 - ``RenderAppearance``
+- ``RenderingError``
 
 ### Comparing renders
 
@@ -69,7 +67,3 @@ separate `SwiftTestCommons` product for reading-order checks, dependency spies, 
 ### Reporting view frames
 
 - ``SwiftUICore/View/reportingTestFrame(_:)``
-
-### Handling failures
-
-- ``RenderingError``

@@ -5,8 +5,9 @@ import Synchronization
 ///
 /// Inject it wherever code accepts `some Clock<Duration>` to make debouncing, retries,
 /// and timeouts deterministic. Advancing resumes every sleeper whose deadline has been
-/// reached, in deadline order; the resumed tasks then run concurrently, so the order in
-/// which they execute is not guaranteed. Cancelling a sleeping task removes only that
+/// reached, in deadline order; sleepers with equal deadlines resume in the order they went to
+/// sleep. The resumed tasks then run concurrently, so the order in which they execute is not
+/// guaranteed unless they share a serial executor. Cancelling a sleeping task removes only that
 /// sleeper and throws `CancellationError`; no task is created to deliver cancellation.
 ///
 /// Start the code under test, wait for it to suspend with ``waitForSleepers(_:timeout:)``,
@@ -153,7 +154,7 @@ public final class ManualClock: Clock, Sendable {
     ///   - deadline: The instant at which to resume.
     ///   - tolerance: Ignored; manual time is exact.
     /// - Throws: `CancellationError` if the task is cancelled before or while sleeping.
-    public func sleep(until deadline: Instant, tolerance: Duration? = nil) async throws {
+    public func sleep(until deadline: Instant, tolerance: Duration? = nil) async throws(CancellationError) {
         try await WaiterRegistry<Instant>.suspend { id, continuation in
             let admission = state.withLock { state in
                 let isDue = deadline <= state.now
@@ -217,12 +218,13 @@ public final class ManualClock: Clock, Sendable {
             let start = state.now
             let now = max(start, target)
             state.now = now
+            // Sorting is stable, so sleepers with equal deadlines stay in registration order.
             return (start.duration(to: now), state.sleepers.removeAll { $0 <= now }.sorted { $0.tag < $1.tag })
         }
         if !due.isEmpty {
             changes.notify()
         }
-        for sleeper in due { sleeper.continuation.resume() }
+        for sleeper in due { sleeper.resume() }
         return elapsed
     }
 

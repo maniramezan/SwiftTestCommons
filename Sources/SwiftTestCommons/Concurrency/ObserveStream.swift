@@ -3,7 +3,11 @@
 /// Accepts any sendable sequence of sendable elements, such as `AsyncStream`,
 /// `AsyncThrowingStream`, or a custom sequence. Cancels the consumer when time expires.
 /// Do not concurrently consume the same sequence elsewhere if every event must be observed
-/// here. Zero budgets consume nothing.
+/// here.
+///
+/// Zero budgets consume nothing. Unlike the waits on state, a zero timeout does not look once:
+/// asking a sequence for an element may suspend, and cancelling that request would finish an
+/// `AsyncStream`.
 ///
 /// A timeout or caller cancellation cancels iteration, which finishes an `AsyncStream`
 /// permanently: later observations of that stream end with `.finished` and events

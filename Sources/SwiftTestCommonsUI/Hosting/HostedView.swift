@@ -16,7 +16,7 @@
     /// application. In a hostless package test bundle, renders throw ``RenderingError/notDrawn``.
     ///
     /// Call ``close()`` when finished, or use
-    /// ``withHostedView(_:size:visible:scale:appearance:_:)-2l8ej`` to
+    /// ``withHostedView(_:size:visible:scale:appearance:_:)-6svbh`` to
     /// close automatically. A host that is released without being closed closes itself on the
     /// main actor. Serialize tests that pump the main run loop.
     ///
@@ -38,11 +38,11 @@
     /// - ``renderPNG()``
     ///
     /// ### Waiting for stable pixels
-    /// - ``waitForStableRender(timeout:minimumFrames:requiredStableFrames:pollInterval:)-4uotp``
-    /// - ``waitForStableRender(timeout:minimumFrames:requiredStableFrames:pollInterval:)-849qr``
+    /// - ``waitForStableRender(timeout:minFrames:requiredStableFrames:pollInterval:)-9iif3``
+    /// - ``waitForStableRender(timeout:minFrames:requiredStableFrames:pollInterval:)-6r78k``
     ///
     /// ### Comparing with a reference
-    /// - ``matches(_:channelTolerance:maximumDifferingFraction:)``
+    /// - ``matches(_:channelTolerance:maxDifferingFraction:)``
     @MainActor
     public final class HostedView<Content: View> {
         #if HOSTING_APPKIT
@@ -90,7 +90,9 @@
             _ content: Content, size: CGSize, visible: Bool = true, scale: CGFloat? = nil,
             appearance: RenderAppearance = RenderAppearance()
         ) {
-            precondition(size.width.isFinite && size.height.isFinite && size.width > 0 && size.height > 0)
+            precondition(
+                size.width.isFinite && size.height.isFinite && size.width > 0 && size.height > 0,
+                "A render size must be finite and positive")
             self.init(
                 Self.makeController(content, appearance: appearance), size: size, visible: visible, scale: scale)
         }
@@ -113,7 +115,7 @@
             _ content: Content, fittingWidth width: CGFloat, visible: Bool = true, scale: CGFloat? = nil,
             appearance: RenderAppearance = RenderAppearance()
         ) throws(RenderingError) {
-            precondition(width.isFinite && width > 0)
+            precondition(width.isFinite && width > 0, "A render width must be finite and positive")
             let controller = Self.makeController(content, appearance: appearance)
             let height = controller.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height
             guard height.isFinite && height > 0 && height < .greatestFiniteMagnitude else {
@@ -125,7 +127,7 @@
         private init(
             _ controller: HostingController<RenderRoot<Content>>, size: CGSize, visible: Bool, scale: CGFloat?
         ) {
-            precondition(scale.map { $0.isFinite && $0 > 0 } ?? true)
+            precondition(scale.map { $0.isFinite && $0 > 0 } ?? true, "A render scale must be finite and positive")
             self.controller = controller
             self.scale = scale
             let frame = CGRect(origin: .zero, size: size)
@@ -209,17 +211,17 @@
         /// - Parameters:
         ///   - reference: A frame produced by the same rendering setup.
         ///   - channelTolerance: The largest per-channel difference that still counts as equal.
-        ///   - maximumDifferingFraction: The largest fraction of differing pixels, from 0 to 1.
+        ///   - maxDifferingFraction: The largest fraction of differing pixels, from 0 to 1.
         /// - Returns: Whether few enough pixels differ.
         /// - Throws: The errors of ``render()``, or ``RenderingError/sizeMismatch(first:second:)``
         ///   when the reference has another pixel size.
-        /// - Precondition: `maximumDifferingFraction` is from 0 to 1.
+        /// - Precondition: `maxDifferingFraction` is from 0 to 1.
         public func matches(
-            _ reference: RenderedFrame, channelTolerance: UInt8 = 0, maximumDifferingFraction: Double = 0
+            _ reference: RenderedFrame, channelTolerance: UInt8 = 0, maxDifferingFraction: Double = 0
         ) throws(RenderingError) -> Bool {
             try RenderComparison.matches(
                 render(), reference, channelTolerance: channelTolerance,
-                maximumDifferingFraction: maximumDifferingFraction)
+                maxDifferingFraction: maxDifferingFraction)
         }
 
         /// Pumps the main run loop until consecutive rendered frames stop changing.
@@ -234,7 +236,7 @@
         /// - Parameters:
         ///   - timeout: The time budget. The default suits local layout and rendering; pass your
         ///     own for content that depends on slower work. A zero timeout takes one sample.
-        ///   - minimumFrames: The number of samples required before success.
+        ///   - minFrames: The number of samples required before success.
         ///   - requiredStableFrames: The number of consecutive identical frames required.
         ///   - pollInterval: The interval between samples.
         /// - Returns: The stable frame at the configured scale.
@@ -244,12 +246,12 @@
         /// - Precondition: `timeout` is not negative; the other values are positive.
         @discardableResult
         public func waitForStableRender(
-            timeout: Duration = .seconds(5), minimumFrames: Int = 3, requiredStableFrames: Int = 3,
+            timeout: Duration = .seconds(5), minFrames: Int = 3, requiredStableFrames: Int = 3,
             pollInterval: Duration = .seconds(1.0 / 60)
         ) throws(RenderingError) -> RenderedFrame {
             let sample = try observeStableFrame(
                 timing: StableFrameTiming(
-                    timeout: timeout, minimumFrames: minimumFrames, requiredStableFrames: requiredStableFrames,
+                    timeout: timeout, minFrames: minFrames, requiredStableFrames: requiredStableFrames,
                     pollInterval: pollInterval),
                 capture: captureSample)
             return scale == 1 ? sample : try render()
@@ -263,22 +265,22 @@
         /// - Parameters:
         ///   - timeout: The time budget. The default suits local layout and rendering; pass your
         ///     own for content that depends on slower work. A zero timeout takes one sample.
-        ///   - minimumFrames: The number of samples required before success.
+        ///   - minFrames: The number of samples required before success.
         ///   - requiredStableFrames: The number of consecutive identical frames required.
         ///   - pollInterval: The interval between samples.
         /// - Returns: The stable frame at the configured scale.
         /// - Throws: ``RenderingError/unstable`` when frames still changed at the deadline,
-        ///   ``RenderingError/closed`` after ``close()``, ``RenderingError/cancelled`` when the
-        ///   task is cancelled, or the error of the last sample when it could not be captured.
+        ///   ``RenderingError/closed`` after ``close()``, the error of the last sample when it could
+        ///   not be captured, or `CancellationError` when the task is cancelled.
         /// - Precondition: `timeout` is not negative; the other values are positive.
         @discardableResult
         public func waitForStableRender(
-            timeout: Duration = .seconds(5), minimumFrames: Int = 3, requiredStableFrames: Int = 3,
+            timeout: Duration = .seconds(5), minFrames: Int = 3, requiredStableFrames: Int = 3,
             pollInterval: Duration = .seconds(1.0 / 60)
-        ) async throws(RenderingError) -> RenderedFrame {
+        ) async throws -> RenderedFrame {
             let sample = try await observeStableFrame(
                 timing: StableFrameTiming(
-                    timeout: timeout, minimumFrames: minimumFrames, requiredStableFrames: requiredStableFrames,
+                    timeout: timeout, minFrames: minFrames, requiredStableFrames: requiredStableFrames,
                     pollInterval: pollInterval),
                 capture: captureSample)
             return scale == 1 ? sample : try render()

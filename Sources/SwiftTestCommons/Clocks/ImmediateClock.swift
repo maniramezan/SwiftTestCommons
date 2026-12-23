@@ -62,8 +62,8 @@ public final class ImmediateClock: Clock, Sendable {
     ///   - deadline: The instant to move to; earlier instants leave time unchanged.
     ///   - tolerance: Ignored; this clock is exact.
     /// - Throws: `CancellationError` if the task is already cancelled.
-    public func sleep(until deadline: Instant, tolerance: Duration? = nil) async throws {
-        try Task.checkCancellation()
+    public func sleep(until deadline: Instant, tolerance: Duration? = nil) async throws(CancellationError) {
+        if Task.isCancelled { throw CancellationError() }
         current.withLock { $0 = max($0, deadline) }
         await Task.yield()
     }

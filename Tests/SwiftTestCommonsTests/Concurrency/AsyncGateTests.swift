@@ -20,6 +20,24 @@ struct AsyncGateTests {
         #expect(gate.waiterCount == 0)
     }
 
+    @Test func openingResumesWaitersInTheOrderTheyArrived() async throws {
+        let gate = AsyncGate()
+        let executor = SerialTaskExecutor()
+        let resumed = CallRecorder<Int>()
+        var waiters: [Task<Void, any Error>] = []
+        for index in 0..<8 {
+            waiters.append(
+                Task(executorPreference: executor) {
+                    try await gate.wait()
+                    resumed.record(index)
+                })
+            try await gate.waitForWaiters(index + 1)
+        }
+        gate.open()
+        for waiter in waiters { try await waiter.value }
+        #expect(resumed.calls == Array(0..<8))
+    }
+
     @Test func alreadyCancelledGateWaitDoesNotLeak() async {
         let gate = AsyncGate()
         let task = Task {

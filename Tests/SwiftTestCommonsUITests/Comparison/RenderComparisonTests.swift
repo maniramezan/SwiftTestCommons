@@ -52,7 +52,7 @@
                         where (0...1).contains(maximum) {
                             #expect(
                                 try RenderComparison.matches(
-                                    first, second, channelTolerance: tolerance, maximumDifferingFraction: maximum)
+                                    first, second, channelTolerance: tolerance, maxDifferingFraction: maximum)
                                     == (expected <= maximum))
                         }
                     }
@@ -95,8 +95,8 @@
                 let red = try ViewRendering.renderedFrame(rendering: Color.red, size: size)
                 let split = try ViewRendering.renderedFrame(rendering: half, size: size)
                 #expect(try RenderComparison.differingPixelFraction(between: red, and: split) == 0.5)
-                #expect(try RenderComparison.matches(red, split, maximumDifferingFraction: 0.5))
-                #expect(try !RenderComparison.matches(red, split, maximumDifferingFraction: 0.49))
+                #expect(try RenderComparison.matches(red, split, maxDifferingFraction: 0.5))
+                #expect(try !RenderComparison.matches(red, split, maxDifferingFraction: 0.49))
             }
 
             @Test func encodedImagesCompareLikeTheirFrames() throws {

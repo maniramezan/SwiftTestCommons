@@ -5,7 +5,7 @@
 
     struct RenderingErrorTests {
         private static let allCases: [RenderingError] = [
-            .closed, .notDrawn, .invalidSize(CGSize(width: 10, height: 0)), .captureFailed, .unstable, .cancelled,
+            .closed, .notDrawn, .invalidSize(CGSize(width: 10, height: 0)), .captureFailed, .unstable,
             .encodingFailed, .decodingFailed,
             .sizeMismatch(first: CGSize(width: 10, height: 20), second: CGSize(width: 30, height: 40)),
         ]

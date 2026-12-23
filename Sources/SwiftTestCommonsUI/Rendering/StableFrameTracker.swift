@@ -34,7 +34,7 @@
             stable = stable > 0 && scratch == latest ? stable + 1 : 1
             failure = .unstable
             swap(&scratch, &latest)
-            return sampled >= timing.minimumFrames && stable >= timing.requiredStableFrames ? latest : nil
+            return sampled >= timing.minFrames && stable >= timing.requiredStableFrames ? latest : nil
         }
 
         /// When to sample next: one interval from now, or at the deadline if that comes first.

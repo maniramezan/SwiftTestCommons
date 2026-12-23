@@ -12,11 +12,11 @@
     ///
     /// ### Comparing frames
     /// - ``differingPixelFraction(between:and:channelTolerance:)-(RenderedFrame,_,_)``
-    /// - ``matches(_:_:channelTolerance:maximumDifferingFraction:)-(RenderedFrame,_,_,_)``
+    /// - ``matches(_:_:channelTolerance:maxDifferingFraction:)-(RenderedFrame,_,_,_)``
     ///
     /// ### Comparing encoded images
     /// - ``differingPixelFraction(between:and:channelTolerance:)-(Data,_,_)``
-    /// - ``matches(_:_:channelTolerance:maximumDifferingFraction:)-(Data,_,_,_)``
+    /// - ``matches(_:_:channelTolerance:maxDifferingFraction:)-(Data,_,_,_)``
     ///
     /// ### Showing differences
     /// - ``differenceImage(between:and:channelTolerance:)-(RenderedFrame,_,_)``
@@ -63,24 +63,25 @@
         ///   - first: A rendered frame.
         ///   - second: The frame to compare, at the same pixel size.
         ///   - channelTolerance: The largest per-channel difference that still counts as equal.
-        ///   - maximumDifferingFraction: The largest fraction of differing pixels, from 0 to 1.
+        ///   - maxDifferingFraction: The largest fraction of differing pixels, from 0 to 1.
         /// - Returns: Whether few enough pixels differ.
         /// - Throws: ``RenderingError/sizeMismatch(first:second:)`` when the pixel sizes differ.
-        /// - Precondition: `maximumDifferingFraction` is from 0 to 1.
+        /// - Precondition: `maxDifferingFraction` is from 0 to 1.
         public static func matches(
             _ first: RenderedFrame, _ second: RenderedFrame, channelTolerance: UInt8 = 0,
-            maximumDifferingFraction: Double = 0
+            maxDifferingFraction: Double = 0
         ) throws(RenderingError) -> Bool {
-            precondition(maximumDifferingFraction >= 0 && maximumDifferingFraction <= 1)
+            precondition(
+                maxDifferingFraction >= 0 && maxDifferingFraction <= 1, "A differing fraction must be from 0 to 1")
             guard first.pixelSize == second.pixelSize else {
                 throw .sizeMismatch(first: first.pixelSize, second: second.pixelSize)
             }
             // One pixel of slack keeps rounding here from deciding the result: a count above this
             // limit is over the fraction, and the comparison below settles every other count.
             let total = Double(first.pixelWidth * first.pixelHeight)
-            let limit = Int((maximumDifferingFraction * total).rounded(.up)) + 1
+            let limit = Int((maxDifferingFraction * total).rounded(.up)) + 1
             let differing = differingPixelCount(first, second, channelTolerance: channelTolerance, stoppingAbove: limit)
-            return fraction(differing, of: first) <= maximumDifferingFraction
+            return fraction(differing, of: first) <= maxDifferingFraction
         }
 
         /// Whether two encoded images match within the given tolerances.
@@ -88,19 +89,20 @@
         ///   - first: PNG or other ImageIO-readable bytes.
         ///   - second: The image to compare, at the same pixel size.
         ///   - channelTolerance: The largest per-channel difference that still counts as equal.
-        ///   - maximumDifferingFraction: The largest fraction of differing pixels, from 0 to 1.
+        ///   - maxDifferingFraction: The largest fraction of differing pixels, from 0 to 1.
         /// - Returns: Whether few enough pixels differ.
         /// - Throws: ``RenderingError/decodingFailed`` when either image cannot be decoded, or
         ///   ``RenderingError/sizeMismatch(first:second:)`` when the pixel sizes differ.
-        /// - Precondition: `maximumDifferingFraction` is from 0 to 1.
+        /// - Precondition: `maxDifferingFraction` is from 0 to 1.
         public static func matches(
-            _ first: Data, _ second: Data, channelTolerance: UInt8 = 0, maximumDifferingFraction: Double = 0
+            _ first: Data, _ second: Data, channelTolerance: UInt8 = 0, maxDifferingFraction: Double = 0
         ) throws(RenderingError) -> Bool {
-            precondition(maximumDifferingFraction >= 0 && maximumDifferingFraction <= 1)
+            precondition(
+                maxDifferingFraction >= 0 && maxDifferingFraction <= 1, "A differing fraction must be from 0 to 1")
             guard try !isSameImage(first, second) else { return true }
             return try matches(
                 RenderedFrame(imageData: first), RenderedFrame(imageData: second),
-                channelTolerance: channelTolerance, maximumDifferingFraction: maximumDifferingFraction)
+                channelTolerance: channelTolerance, maxDifferingFraction: maxDifferingFraction)
         }
 
         /// An image that shows where two frames differ, to attach when a comparison fails.

@@ -14,10 +14,11 @@ failure, so a negative check such as `!matches` cannot pass because rendering br
 | ``RenderingError/closed`` | The ``HostedView`` was used after ``HostedView/close()`` or outside the `withHostedView` closure. |
 | ``RenderingError/invalidSize(_:)`` | The content or view has no height or width. |
 | ``RenderingError/unstable`` | The view animates, or content was still arriving at the deadline. |
-| ``RenderingError/cancelled`` | The test's task was cancelled during an asynchronous wait. |
 | ``RenderingError/sizeMismatch(first:second:)`` | The images were rendered at different sizes or scales. |
 | ``RenderingError/decodingFailed`` | The reference file is not an image. |
 | ``RenderingError/captureFailed``, ``RenderingError/encodingFailed`` | The system could not create the bitmap or image. |
+
+An asynchronous wait whose task is cancelled throws `CancellationError`, not a ``RenderingError``.
 
 ### Expect a specific error
 

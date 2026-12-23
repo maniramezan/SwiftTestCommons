@@ -39,11 +39,11 @@
             }
 
             private func observe(
-                _ script: Script, timeout: Duration = .seconds(1), minimumFrames: Int = 1, requiredStableFrames: Int = 3
+                _ script: Script, timeout: Duration = .seconds(1), minFrames: Int = 1, requiredStableFrames: Int = 3
             ) throws -> RenderedFrame {
                 try observeStableFrame(
                     timing: StableFrameTiming(
-                        timeout: timeout, minimumFrames: minimumFrames, requiredStableFrames: requiredStableFrames,
+                        timeout: timeout, minFrames: minFrames, requiredStableFrames: requiredStableFrames,
                         pollInterval: .milliseconds(10)),
                     now: { script.now }, pause: { script.pause(until: $0) }, capture: script.capture)
             }
@@ -57,7 +57,7 @@
 
             @Test func theMinimumFrameCountDelaysSuccess() throws {
                 let script = Script(.success(1))
-                _ = try observe(script, minimumFrames: 6, requiredStableFrames: 2)
+                _ = try observe(script, minFrames: 6, requiredStableFrames: 2)
                 #expect(script.samples == 6)
             }
 
@@ -108,7 +108,7 @@
             @Test func theSuspendingFormFollowsTheSameSchedule() async throws {
                 let script = Script(.success(1), .success(2))
                 let timing = StableFrameTiming(
-                    timeout: .seconds(1), minimumFrames: 1, requiredStableFrames: 3, pollInterval: .milliseconds(10))
+                    timeout: .seconds(1), minFrames: 1, requiredStableFrames: 3, pollInterval: .milliseconds(10))
                 let frame = try await observeStableFrame(
                     timing: timing, now: { script.now },
                     pause: { (instant: ContinuousClock.Instant) async throws in script.pause(until: instant) },
@@ -123,12 +123,12 @@
                 let task = Task {
                     try await observeStableFrame(
                         timing: StableFrameTiming(
-                            timeout: .seconds(60), minimumFrames: 1, requiredStableFrames: .max,
+                            timeout: .seconds(60), minFrames: 1, requiredStableFrames: .max,
                             pollInterval: .seconds(30)),
                         capture: script.capture)
                 }
                 task.cancel()
-                await #expect(throws: RenderingError.cancelled) { try await task.value }
+                await #expect(throws: CancellationError.self) { try await task.value }
             }
 
             @Test func pumpingLastsUntilTheInstantWhileTheRunLoopIsBusy() {

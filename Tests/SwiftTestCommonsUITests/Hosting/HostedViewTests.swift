@@ -84,8 +84,8 @@
                     defer { red.close() }
                     let reference = try red.render()
                     #expect(try !hosted.matches(reference))
-                    #expect(try !hosted.matches(reference, maximumDifferingFraction: 0.49))
-                    #expect(try hosted.matches(reference, maximumDifferingFraction: 0.5))
+                    #expect(try !hosted.matches(reference, maxDifferingFraction: 0.49))
+                    #expect(try hosted.matches(reference, maxDifferingFraction: 0.5))
                     #expect(try hosted.matches(reference, channelTolerance: 255))
                 }
 
@@ -143,7 +143,7 @@
                     defer { hosted.close() }
                     #expect(throws: RenderingError.unstable) { try hosted.waitForStableRender(timeout: .zero) }
                     let frame = try hosted.waitForStableRender(
-                        timeout: .zero, minimumFrames: 1, requiredStableFrames: 1)
+                        timeout: .zero, minFrames: 1, requiredStableFrames: 1)
                     #expect(try frame == hosted.render())
                 }
 
@@ -151,7 +151,7 @@
                     let hosted = HostedView(LateContent(), size: size, scale: 1)
                     defer { hosted.close() }
                     let early = try hosted.render()
-                    let settled = try await hosted.waitForStableRender(minimumFrames: 10)
+                    let settled = try await hosted.waitForStableRender(minFrames: 10)
                     #expect(settled != early)
                 }
 

@@ -91,7 +91,8 @@ import SwiftTestCommons
 ```
 
 A timeout cancels iteration, which finishes an `AsyncStream` permanently. Observations that
-stop by matching or reaching the limit leave the stream usable.
+stop by matching or reaching the limit leave the stream usable. A zero timeout consumes nothing
+rather than looking once, because it could not abandon a pending element without finishing the stream.
 
 ### Hold work at a known point
 

@@ -33,7 +33,7 @@ A stored reference image often comes from another machine, where antialiasing ca
 
 - `channelTolerance` is the largest difference in any color channel, from 0 to 255, that still counts
   as the same pixel. Values of 1 to 3 absorb rounding.
-- `maximumDifferingFraction` is the share of pixels that may exceed that tolerance. Keep it small: in
+- `maxDifferingFraction` is the share of pixels that may exceed that tolerance. Keep it small: in
   a large image, 0.01 can hide a missing icon.
 
 ```swift
@@ -42,11 +42,11 @@ import SwiftTestCommonsUI
 
 func matchesReference(_ frame: RenderedFrame, pngReference: Data) throws -> Bool {
     try RenderComparison.matches(
-        frame, RenderedFrame(imageData: pngReference), channelTolerance: 2, maximumDifferingFraction: 0.001)
+        frame, RenderedFrame(imageData: pngReference), channelTolerance: 2, maxDifferingFraction: 0.001)
 }
 ```
 
-``HostedView/matches(_:channelTolerance:maximumDifferingFraction:)`` applies the same check to a
+``HostedView/matches(_:channelTolerance:maxDifferingFraction:)`` applies the same check to a
 hosted view. ``RenderComparison`` also accepts two encoded images as `Data`. Use
 `differingPixelFraction` to report how far apart two images are.
 

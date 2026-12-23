@@ -3,7 +3,7 @@ import Foundation
 /// Reads fixtures beneath an explicit resource root without scanning bundles.
 ///
 /// Names are relative paths. A path that leaves the root through `..` or a symbolic link is
-/// rejected. Each lookup resolves the current destination of the root.
+/// rejected, even when nothing exists at the link's destination. Each lookup resolves the current destination of the root.
 ///
 /// Available on every platform the package supports, including Linux.
 ///
@@ -37,8 +37,8 @@ public struct FixtureDirectory: Sendable {
     /// - Parameters:
     ///   - bundle: The owning bundle, typically `Bundle.module` in a package test.
     ///   - subdirectory: An optional folder below its resource root.
-    /// - Throws: A file-system error when the bundle has no resource root.
-    public init(bundle: Bundle, subdirectory: String? = nil) throws {
+    /// - Throws: `CocoaError.fileNoSuchFile` when the bundle has no resource root.
+    public init(bundle: Bundle, subdirectory: String? = nil) throws(CocoaError) {
         guard let root = bundle.resourceURL else {
             throw CocoaError(.fileNoSuchFile)
         }
@@ -50,7 +50,7 @@ public struct FixtureDirectory: Sendable {
     /// - Returns: The file URL with symbolic links resolved. The file need not exist.
     /// - Throws: `CocoaError.fileReadInvalidFileName` when the name is empty, absolute, or
     ///   leaves the root.
-    public func url(named name: String) throws -> URL {
+    public func url(named name: String) throws(CocoaError) -> URL {
         guard let file = contained.url(named: name) else {
             throw CocoaError(.fileReadInvalidFileName)
         }
