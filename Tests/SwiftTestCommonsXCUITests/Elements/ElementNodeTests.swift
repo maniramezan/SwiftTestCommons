@@ -56,9 +56,12 @@
             let node = ElementNode(
                 FakeSnapshot {
                     $0.elementType = .scrollView
+                    $0.label = "Rows"
                     $0.children = [child]
                 })
             #expect(node.kind == .scrollContainer)
+            #expect(node.label == "Rows")
+            #expect(ElementNode(FakeSnapshot { $0.elementType = .keyboard }).kind == .keyboard)
             #expect(node.children.map(\.identifier) == ["row"])
             #expect(node.children.map(\.kind) == [.other])
         }

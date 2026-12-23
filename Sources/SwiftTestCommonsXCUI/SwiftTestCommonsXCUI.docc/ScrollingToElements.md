@@ -41,10 +41,11 @@ func revealLastPage(in app: XCUIApplication, direction: ReadingDirection) -> Boo
 
 ### Choose a gesture
 
-- ``ScrollGesture/drag``, the default, moves about two thirds of a screen and stops without momentum. It
-  goes toward the target once its frame is known and turns back at the end of the content. It stays inside
-  the window and clear of navigation bars, toolbars, tab bars, and the keyboard. Give the target a unique
-  accessibility identifier.
+- ``ScrollGesture/drag``, the default, moves at most two thirds of the visible area and stops without
+  momentum, so it passes no target. It goes toward the target once its frame is known and turns back at
+  the end of the content. It stays inside the window and clear of navigation bars, toolbars, tab bars, and
+  the keyboard with its accessory view and typing suggestions. Little stays visible above a keyboard in
+  landscape, so allow more attempts there. Give the target a unique accessibility identifier.
 - ``ScrollGesture/swipe(_:)`` covers long content in fewer steps, but can carry a small target past the
   viewport. Pass `.slow` for shorter steps.
 - ``ScrollGesture/wheel`` turns the scroll wheel, on macOS and wherever a pointer is supported.
@@ -68,7 +69,7 @@ keyboard, and the bars. It tells three cases apart:
 
 ### Reach an end, or refresh
 
-``XCUIAutomation/XCUIElement/scrollToEdge(_:maxAttempts:in:)`` drags until nothing moves, and ``XCUIAutomation/XCUIElement/pullToRefresh(in:)`` pulls
+``XCUIAutomation/XCUIElement/scrollToEdge(_:maxAttempts:in:)`` drags fast until nothing moves, and ``XCUIAutomation/XCUIElement/pullToRefresh(in:)`` pulls
 the content down from the top. Neither fails the test, so check what they return.
 
 ```swift

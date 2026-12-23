@@ -71,8 +71,9 @@
 
         /// Drags this scroll container to one of its ends, without failing the test.
         ///
-        /// The end is reached when a drag moves nothing, which takes one drag more than the distance
-        /// does. Content that loads more as it scrolls may never reach it.
+        /// These drags are fast and the content coasts after them, because nothing on the way matters.
+        /// The end is reached when two drags in a row move nothing, or the last one allowed does.
+        /// Content that loads more as it scrolls may never reach it.
         ///
         /// Available on every platform except tvOS, where the remote moves focus instead.
         /// - Parameters:
@@ -83,21 +84,22 @@
         /// - Returns: Whether the end was reached.
         public func scrollToEdge(_ edge: ScrollReveal, maxAttempts: Int, in app: XCUIApplication? = nil) -> Bool {
             var reader = ScrollViewportReader(of: app ?? XCUIApplication())
-            var previous: [CGRect]?
+            var progress = ScrollProgress()
             for _ in 0..<max(0, maxAttempts) {
                 guard let tree = (try? snapshot()).map(ElementNode.init) else { continue }
-                let signature = tree.frameSignature
-                if signature == previous { return true }
-                previous = signature
+                progress.record(tree.scrollPosition)
+                if progress.hasReachedEnd() { return true }
                 let viewport = reader.viewport(around: tree.frame)
                 guard let region = viewport.visibleRegion(of: tree.frame, along: edge.axis) else { return false }
                 let drag = ScrollDrag(
                     axis: edge.axis, container: tree.frame, region: region, target: nil, direction: edge.direction,
                     reversed: edge.isBackward)
-                perform(drag, container: tree.frame, origin: tree.frame)
+                perform(drag, container: tree.frame, origin: tree.frame, velocity: .fast)
             }
-            guard let previous, let last = try? snapshot() else { return false }
-            return ElementNode(last).frameSignature == previous
+            // The last drag allowed has no drag after it to agree with, so one unmoved look is enough.
+            guard let last = try? snapshot() else { return false }
+            progress.record(ElementNode(last).scrollPosition)
+            return progress.unmovedDrags > 0
         }
 
         /// Pulls this scroll container down and releases it, as to refresh its content.
@@ -185,7 +187,7 @@
             var failure = ScrollFailure(maxAttempts: maxAttempts)
             var origin = CGRect.null
             var identifier = ""
-            var previous: [CGRect]?
+            var progress = ScrollProgress()
             var reversed = reveal.isBackward
             for _ in 0..<max(0, maxAttempts) {
                 // One snapshot of the receiver gives the containers, the target's frame, and whether
@@ -208,10 +210,9 @@
                 failure.container = container
                 let window = reader.window(showing: container) ?? origin
                 if isHittableElement(frame: targetFrame, within: window, isHittable: { target.isHittable }) { return }
-                // Content that did not move after a drag has reached its end; drag back instead.
-                let signature = tree.frameSignature
-                if signature == previous { reversed.toggle() }
-                previous = signature
+                // At the end of the content, drag back instead.
+                progress.record(tree.scrollPosition)
+                if progress.hasReachedEnd() { reversed.toggle() }
                 failure.viewport = reader.viewport(around: container)
                 guard let region = failure.viewport.visibleRegion(of: container, along: reveal.axis) else {
                     failure.reason = .noVisibleRegion
@@ -229,7 +230,7 @@
 
         /// Performs a drag planned in `container`, from coordinates based on this element's `origin`.
         private func perform(
-            _ drag: ScrollDrag, container: CGRect, origin: CGRect, velocity: XCUIGestureVelocity = .fast,
+            _ drag: ScrollDrag, container: CGRect, origin: CGRect, velocity: XCUIGestureVelocity = ScrollDrag.velocity,
             holdDuration: TimeInterval = ScrollDrag.holdDuration
         ) {
             let offset = CGVector(dx: container.minX - origin.minX, dy: container.minY - origin.minY)

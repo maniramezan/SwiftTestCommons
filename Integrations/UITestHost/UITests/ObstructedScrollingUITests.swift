@@ -19,7 +19,7 @@ final class ObstructedScrollingUITests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitToExist(timeout: .seconds(10)))
         let barFrame = bar.frame
         XCTAssertTrue(
-            list.scrollToHittable(app.staticTexts["item-39"], revealing: .below, maxAttempts: 30, in: app))
+            list.scrollToHittable(app.staticTexts["item-20"], revealing: .below, maxAttempts: 30, in: app))
         XCTAssertEqual(bar.frame, barFrame, "Scrolling down moved the sheet.")
         // The first item now lies above the viewport, so these drags go down, toward the keyboard.
         XCTAssertTrue(
