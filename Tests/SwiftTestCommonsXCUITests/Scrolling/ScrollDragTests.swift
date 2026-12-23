@@ -2,6 +2,7 @@
     import Foundation
     import SwiftTestCommons
     import Testing
+    import XCTest
 
     @testable import SwiftTestCommonsXCUI
 
@@ -27,6 +28,11 @@
             let extent = axis == .vertical ? detail.height : detail.width
             #expect(step > extent / 2)
             #expect(step < extent * 0.7)
+        }
+
+        /// iOS 27 simulators can coast from about 275 points per second.
+        @Test func `drags are too slow for the content to coast`() {
+            #expect((1...250).contains(ScrollDrag.velocity.rawValue))
         }
 
         @Test func `a target above the region reverses the drag`() {

@@ -9,11 +9,13 @@
     struct ElementNode {
         enum Kind {
             case scrollContainer
+            case keyboard
             case other
         }
 
         let kind: Kind
         let identifier: String
+        var label = ""
         let frame: CGRect
         let children: [ElementNode]
 
@@ -43,11 +45,12 @@
         }
 
         /// Every frame in the tree, in depth-first order.
-        ///
-        /// Comparing signatures before and after a drag shows whether any content moved.
         var frameSignature: [CGRect] {
             [frame] + children.flatMap(\.frameSignature)
         }
+
+        /// What a scroll changes in the tree, to compare before and after a gesture.
+        var scrollPosition: ScrollPosition { ScrollPosition(self) }
 
         private func visit(
             identifier: String, containers: [CGRect], found: ([CGRect], CGRect) -> Void
@@ -65,12 +68,18 @@
     }
 
     extension ElementNode {
-        /// Copies a snapshot's types, identifiers, frames, and children.
+        /// Copies a snapshot's types, identifiers, labels, frames, and children.
         @MainActor
         init(_ snapshot: any XCUIElementSnapshot) {
             let containers: Set<XCUIElement.ElementType> = [.scrollView, .table, .collectionView]
-            kind = containers.contains(snapshot.elementType) ? .scrollContainer : .other
+            kind =
+                switch snapshot.elementType {
+                case .keyboard: .keyboard
+                case let type where containers.contains(type): .scrollContainer
+                default: .other
+                }
             identifier = snapshot.identifier
+            label = snapshot.label
             frame = snapshot.frame
             children = snapshot.children.map { ElementNode($0) }
         }

@@ -188,6 +188,22 @@ def is_platform_difference(message, ios_paths, macos_paths):
     return False
 
 
+def macos_warnings(log):
+    """Returns the messages of each source location that the log warns about.
+
+    Xcode prints each warning twice, with different endings, so links are counted by location.
+    Parallel output can also cut a warning short and continue the line with another one, so every
+    source path starts a new warning.
+    """
+    source = f"{ROOT}/Sources/"
+    warnings = {}
+    for line in log.replace(source, f"\n{source}").splitlines():
+        match = re.match(rf"({re.escape(source)}\S+?): (?:warning|error): (.*)", line)
+        if match:
+            warnings.setdefault(match[1], set()).add(match[2])
+    return warnings
+
+
 def check_macos(log):
     ios_paths = {}
     macos_paths = {}
@@ -199,14 +215,13 @@ def check_macos(log):
     # The checks above read the iOS archives, so API that exists on macOS alone would escape them.
     errors = [f"{path}: declared on macOS only, where documentation is not checked"
               for path in sorted(macos_paths.keys() - ios_paths.keys())]
-    # Xcode prints each warning twice, with different endings, so links are counted by location.
     expected = set()
-    pattern = rf"^({re.escape(str(ROOT))}/Sources/\S+?): (?:warning|error): (.*)$"
-    for location, message in sorted(set(re.findall(pattern, log, re.MULTILINE))):
-        if is_platform_difference(message, ios_paths, macos_paths):
+    for location, messages in sorted(macos_warnings(log).items()):
+        # One intact copy is enough: any other copy of an expected warning may be cut short.
+        if any(is_platform_difference(message, ios_paths, macos_paths) for message in messages):
             expected.add(location)
         else:
-            errors.append(f"{location}: {message}")
+            errors += [f"{location}: {message}" for message in sorted(messages)]
     if errors:
         raise SystemExit("macOS documentation problems:\n" + "\n".join(errors))
     print(f"macOS: links resolve, except {len(expected)} to API that differs from iOS")
