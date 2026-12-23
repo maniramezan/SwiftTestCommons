@@ -33,6 +33,8 @@ symbol's documentation names the platforms it is missing on.
 **[Migrating between releases](Sources/SwiftTestCommons/SwiftTestCommons.docc/MigratingBetweenReleases.md)** has a before and after
 example for every breaking change.
 
+- From 0.10 to 0.11, existing calls still work. If you use `.upToNextMinor`, update the lower bound
+  to `0.11.0` to use the new `on:` overloads of `waitUntil` and `expectStable`.
 - From 0.9 to 0.10: the products and modules are named `SwiftTestCommons`, `SwiftTestCommonsUI`, and
   `SwiftTestCommonsXCUI`, without a change to the repository URL. Some arguments have shorter names, and
   redirects no longer carry credentials along.
@@ -45,7 +47,7 @@ Add the package, then depend on the products each target needs:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/maniramezan/SwiftTestCommons", .upToNextMinor(from: "0.10.0")),
+    .package(url: "https://github.com/maniramezan/SwiftTestCommons", .upToNextMinor(from: "0.11.0")),
 ],
 targets: [
     .testTarget(
