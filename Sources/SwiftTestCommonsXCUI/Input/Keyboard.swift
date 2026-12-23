@@ -15,7 +15,7 @@
         @available(macOS, unavailable, message: "macOS has no software keyboard.")
         @available(watchOS, unavailable, message: "watchOS keyboards are not supported.")
         public var isKeyboardShown: Bool {
-            keyboardVisibility(appFrame: frame) == .shown
+            keyboardVisibility(appFrame: frame).isShown
         }
 
         /// Waits until the software keyboard is on screen, failing the test when it is not.
@@ -41,7 +41,8 @@
             timeout: Duration, answering prompts: [SystemPrompt] = [], lookFirst: Bool = false,
             file: StaticString = #filePath, line: UInt = #line
         ) -> Bool {
-            if waitForKeyboard(.shown, timeout: timeout, answering: prompts, lookFirst: lookFirst) { return true }
+            let isShown = waitForKeyboard(timeout: timeout, answering: prompts, lookFirst: lookFirst) { $0.isShown }
+            if isShown { return true }
             XCTFail(
                 "The keyboard was not on screen within \(timeout); a simulator that has seen a hardware keyboard can keep it minimized.\n\(keyboards.debugDescription)",
                 file: file, line: line)
@@ -71,7 +72,8 @@
             timeout: Duration, answering prompts: [SystemPrompt] = [], lookFirst: Bool = false,
             file: StaticString = #filePath, line: UInt = #line
         ) -> Bool {
-            if waitForKeyboard(.hidden, timeout: timeout, answering: prompts, lookFirst: lookFirst) { return true }
+            let isHidden = waitForKeyboard(timeout: timeout, answering: prompts, lookFirst: lookFirst) { $0 == .hidden }
+            if isHidden { return true }
             XCTFail(
                 "The keyboard was still on screen after \(timeout).\n\(keyboards.debugDescription)",
                 file: file, line: line)
@@ -129,31 +131,32 @@
             return false
         }
 
-        /// Waits for `visibility` without failing the test.
+        /// Waits until `isMet` accepts what the keyboard's frames say, without failing the test.
         @available(macOS, unavailable, message: "macOS has no software keyboard.")
         @available(watchOS, unavailable, message: "watchOS keyboards are not supported.")
         func waitForKeyboard(
-            _ visibility: KeyboardVisibility, timeout: Duration, answering prompts: [SystemPrompt] = [],
-            lookFirst: Bool = false
+            timeout: Duration, answering prompts: [SystemPrompt], lookFirst: Bool,
+            until isMet: (KeyboardVisibility) -> Bool
         ) -> Bool {
             var appFrame = frame
             return waitAnswering(prompts, timeout: timeout, lookFirst: lookFirst, defaultApp: self) { slice in
                 poll(timeout: slice) {
                     if !FrameGeometry.isUsable(appFrame) { appFrame = self.frame }
-                    return self.keyboardVisibility(appFrame: appFrame) == visibility
+                    return isMet(self.keyboardVisibility(appFrame: appFrame))
                 }
             }
         }
 
-        /// Reads each keyboard from one snapshot and stops at the first one on screen.
+        /// Reads the keyboards' frames, for every helper that needs to know where the keyboard is.
         func keyboardVisibility(appFrame: CGRect) -> KeyboardVisibility {
-            var frames: [CGRect] = []
-            for keyboard in keyboards.allElementsBoundByIndex {
-                guard let frame = try? keyboard.snapshot().frame else { continue }
-                if SwiftTestCommonsXCUI.keyboardVisibility(of: [frame], appFrame: appFrame) == .shown { return .shown }
-                frames.append(frame)
-            }
-            return SwiftTestCommonsXCUI.keyboardVisibility(of: frames, appFrame: appFrame)
+            SwiftTestCommonsXCUI.keyboardVisibility(of: snapshotFrames(of: keyboards), appFrame: appFrame)
+        }
+
+        /// The frames of the on-screen keyboard's keys that match `predicate`, in the app's coordinates.
+        func keyFrames(matching predicate: NSPredicate, appFrame: CGRect) -> [CGRect] {
+            let keys = snapshotFrames(of: keyboards.buttons.matching(predicate))
+            guard !keys.isEmpty else { return [] }
+            return uprightKeyFrames(keys, of: snapshotFrames(of: keyboards), appFrame: appFrame)
         }
 
         /// Taps the center of `frame`, given in screen coordinates. A coordinate tap resolves no
@@ -161,11 +164,5 @@
         func tapCenter(of frame: CGRect, appFrame: CGRect) {
             coordinate(withNormalizedOffset: .zero).withOffset(tapOffset(of: frame, in: appFrame)).tap()
         }
-    }
-
-    /// The frames of the elements of `query`, each read from one snapshot, skipping any that left.
-    @MainActor
-    func snapshotFrames(of query: XCUIElementQuery) -> [CGRect] {
-        query.allElementsBoundByIndex.compactMap { try? $0.snapshot().frame }
     }
 #endif

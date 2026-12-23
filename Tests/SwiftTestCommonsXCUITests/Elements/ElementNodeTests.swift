@@ -14,7 +14,7 @@
         }
 
         @Test
-        func theSmallestEnclosingContainerOwnsTheTarget() throws {
+        func `the smallest enclosing container owns the target`() throws {
             let target = CGRect(x: 500, y: 600, width: 100, height: 40)
             let detail = CGRect(x: 462, y: 0, width: 494, height: 440)
             let tree = element(
@@ -33,7 +33,7 @@
         }
 
         @Test
-        func emptyContainersAndUnknownIdentifiersAreIgnored() {
+        func `empty containers and unknown identifiers are ignored`() {
             let tree = scroll(.zero, [element("row", CGRect(x: 0, y: 0, width: 10, height: 10))])
             #expect(tree.owningScrollContainer(of: "row") == nil)
             #expect(tree.owningScrollContainer(of: "missing") == nil)
@@ -41,7 +41,7 @@
         }
 
         @Test
-        func aFrameIsFoundByIdentifier() {
+        func `a frame is found by identifier`() {
             let row = CGRect(x: 0, y: 100, width: 10, height: 10)
             let tree = scroll(CGRect(x: 0, y: 0, width: 100, height: 100), [element("a", .zero, [element("b", row)])])
             #expect(tree.frame(of: "b") == row)
@@ -51,7 +51,7 @@
 
         @Test
         @MainActor
-        func aSnapshotIsCopiedWithItsChildren() {
+        func `a snapshot is copied with its children`() {
             let child = FakeSnapshot { $0.identifier = "row" }
             let node = ElementNode(
                 FakeSnapshot {
@@ -64,7 +64,7 @@
         }
 
         @Test
-        func signaturesChangeWhenAnyFrameMoves() {
+        func `the frame signature changes when any frame moves`() {
             let row = CGRect(x: 0, y: 100, width: 10, height: 10)
             let before = scroll(CGRect(x: 0, y: 0, width: 100, height: 100), [element("row", row)])
             let after = scroll(

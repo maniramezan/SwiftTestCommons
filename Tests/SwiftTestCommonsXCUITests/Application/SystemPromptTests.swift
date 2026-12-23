@@ -11,7 +11,7 @@
             ["elementType": type.rawValue, "label": label]
         }
 
-        @Test func aSheetOrAlertWithAMatchingTitleMatches() {
+        @Test func `a sheet or alert with a matching title matches`() {
             let predicate = promptPredicate(titles: [.hasPrefix("Save Password", caseInsensitive: true)])
             #expect(predicate.evaluate(with: Self.element(.alert, label: "Save Password?")))
             #expect(predicate.evaluate(with: Self.element(.sheet, label: "save password for example.test?")))
@@ -20,7 +20,7 @@
             #expect(!predicate.evaluate(with: Self.element(.alert, label: "Please Save Password")))
         }
 
-        @Test func aTitleThatStartsWithTheAppsNameMatchesByAPartOfIt() {
+        @Test func `a title that starts with the app's name matches by a part of it`() {
             let predicate = promptPredicate(titles: [.contains("access the camera", caseInsensitive: true)])
             #expect(
                 predicate.evaluate(with: Self.element(.alert, label: "“ExampleApp” Would Like to Access the Camera")))
@@ -29,12 +29,12 @@
                     with: Self.element(.alert, label: "“ExampleApp” Would Like to Access the Microphone")))
         }
 
-        @Test func withNoTitlesNothingMatches() {
+        @Test func `with no titles nothing matches`() {
             #expect(!promptPredicate(titles: []).evaluate(with: Self.element(.alert, label: "Anything")))
             #expect(!promptPredicate(titles: [.hasPrefix("")]).evaluate(with: Self.element(.alert, label: "Anything")))
         }
 
-        @Test func aPromptKeepsItsNameAndOwner() {
+        @Test func `a prompt keeps its name and owner`() {
             let prompt = SystemPrompt(name: "Fixture", ownerBundleIdentifier: "com.example.owner") { _ in true }
             #expect(prompt.name == "Fixture")
             #expect(prompt.ownerBundleIdentifier == "com.example.owner")
@@ -42,7 +42,7 @@
         }
 
         #if os(iOS) && !targetEnvironment(macCatalyst)
-            @Test func permissionAlertsBelongToTheHomeScreen() {
+            @Test func `permission alerts belong to the home screen`() {
                 let prompt = SystemPrompt.permission(containing: "Camera", pressing: ["Allow"])
                 #expect(prompt.ownerBundleIdentifier == "com.apple.springboard")
                 #expect(prompt.name == "Permission: Camera")

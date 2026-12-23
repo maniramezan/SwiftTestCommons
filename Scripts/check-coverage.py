@@ -29,7 +29,7 @@ TARGET_THRESHOLDS = {
     "SwiftTestCommonsUI": 99.0,
     # XCUIElement-driven waits need a UI-test host application; this floor covers the
     # pure logic extracted from them and keeps new untested code from lowering it.
-    "SwiftTestCommonsXCUI": 49.0,
+    "SwiftTestCommonsXCUI": 52.0,
 }
 # Targets added later must meet this floor until they get an explicit entry.
 DEFAULT_TARGET_THRESHOLD = 95.0

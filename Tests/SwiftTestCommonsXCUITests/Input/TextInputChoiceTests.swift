@@ -5,7 +5,7 @@
     @testable import SwiftTestCommonsXCUI
 
     struct TextInputChoiceTests {
-        @Test func aSingleMatchIsTheQuerysOwnElementWithoutCountingInputs() {
+        @Test func `a single match is the query's own element, without counting inputs`() {
             let choice = TextInputChoice(
                 matches: 1,
                 inputs: {
@@ -15,20 +15,20 @@
             #expect(choice == .query)
         }
 
-        @Test func noMatchIsTheQuerysOwnElement() {
+        @Test func `no match gives the query's own element`() {
             #expect(TextInputChoice(matches: 0, inputs: { 1 }) == .query)
         }
 
-        @Test func amongSeveralMatchesTheOneInputIsChosen() {
+        @Test func `the only text input among several matches is chosen`() {
             #expect(TextInputChoice(matches: 2, inputs: { 1 }) == .input)
         }
 
         @Test(arguments: [0, 2, 3])
-        func anyOtherMultipleMatchStaysAmbiguous(inputs: Int) {
+        func `several matches without exactly one text input stay ambiguous`(inputs: Int) {
             #expect(TextInputChoice(matches: 3, inputs: { inputs }) == .query)
         }
 
-        @Test func everyTextTakingTypeCounts() {
+        @Test func `every element type that takes text counts as an input`() {
             #expect(TextInputChoice.elementTypes == [.textField, .secureTextField, .searchField, .textView])
         }
     }

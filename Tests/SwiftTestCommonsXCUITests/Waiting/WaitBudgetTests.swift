@@ -4,7 +4,7 @@
     @testable import SwiftTestCommonsXCUI
 
     struct WaitBudgetTests {
-        @Test func theRemainderShrinksAndNeverGoesNegative() {
+        @Test func `the remainder shrinks and never goes negative`() {
             let clock = SteppedClock()
             let budget = WaitBudget(.seconds(5), clock: { clock.now })
             #expect(budget.remaining == .seconds(5))
@@ -14,7 +14,7 @@
             #expect(budget.remaining == .zero)
         }
 
-        @Test func aNegativeTimeoutHasNothingLeft() {
+        @Test func `a negative timeout has nothing left`() {
             #expect(WaitBudget(.seconds(-1)).remaining == .zero)
         }
     }

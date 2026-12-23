@@ -43,8 +43,8 @@ func revealLastPage(in app: XCUIApplication, direction: ReadingDirection) -> Boo
 
 - ``ScrollGesture/drag``, the default, moves about two thirds of a screen and stops without momentum. It
   goes toward the target once its frame is known and turns back at the end of the content. It stays inside
-  the window, below a navigation bar, and above the keyboard. Give the target a unique accessibility
-  identifier.
+  the window and clear of navigation bars, toolbars, tab bars, and the keyboard. Give the target a unique
+  accessibility identifier.
 - ``ScrollGesture/swipe(_:)`` covers long content in fewer steps, but can carry a small target past the
   viewport. Pass `.slow` for shorter steps.
 - ``ScrollGesture/wheel`` turns the scroll wheel, on macOS and wherever a pointer is supported.
@@ -54,12 +54,22 @@ the smallest scroll container that holds the target. An element that a lazy list
 no known container, so call the list itself then.
 
 Pass `in: app` when the application was launched by bundle identifier, so the window, keyboard,
-and navigation bar frames come from it.
+and bar frames come from it.
+
+### Read a scroll failure
+
+The failure message counts the gestures made and lists the frames of the container, its window, the
+keyboard, and the bars. It tells three cases apart:
+
+- Every allowed gesture was made. Allow more attempts, or check the target's identifier.
+- The container has no visible region at least 44 points long, because the keyboard and bars cover the
+  rest. Dismiss the keyboard first.
+- The container could not be read, as when its identifier matches nothing.
 
 ### Reach an end, or refresh
 
 ``XCUIAutomation/XCUIElement/scrollToEdge(_:maxAttempts:in:)`` drags until nothing moves, and ``XCUIAutomation/XCUIElement/pullToRefresh(in:)`` pulls
-the content down from the top.
+the content down from the top. Neither fails the test, so check what they return.
 
 ```swift
 import SwiftTestCommonsXCUI

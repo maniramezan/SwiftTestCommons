@@ -1,4 +1,5 @@
 #if XCUI_AUTOMATION
+    import SwiftTestCommons
     import Testing
 
     @testable import SwiftTestCommonsXCUI
@@ -45,21 +46,21 @@
             }
         }
 
-        @Test func aConditionThatHoldsAtOnceNeverLooksForAPrompt() {
+        @Test func `a condition that holds at once never looks for a prompt`() {
             let script = Script()
             script.holdsAt = .zero
             #expect(script.run(timeout: .seconds(10)))
             #expect(script.events == ["wait 1.0"])
         }
 
-        @Test func promptsAreLookedForAfterEachSliceUntilTheDeadline() {
+        @Test func `prompts are looked for after each slice until the deadline`() {
             let script = Script()
             #expect(!script.run(timeout: .milliseconds(2500)))
             #expect(script.events == ["wait 1.0", "look", "wait 1.0", "look", "wait 0.5", "look"])
             #expect(script.clock.elapsed == .milliseconds(2500))
         }
 
-        @Test func aPromptThatAppearsLateIsAnsweredWithinAProbe() {
+        @Test func `a prompt that appears late is answered within a probe`() {
             let script = Script()
             script.prompts = [.milliseconds(3200)]
             script.holdsAt = .milliseconds(3200)
@@ -68,7 +69,7 @@
             #expect(script.events.suffix(2) == ["answer", "wait 1.0"])
         }
 
-        @Test func theFirstAnswerRestartsTheTimeoutAndLaterOnesDoNot() {
+        @Test func `the first answer restarts the timeout and later ones do not`() {
             let script = Script()
             script.prompts = [.zero, .seconds(1), .seconds(2)]
             #expect(!script.run(timeout: .seconds(3)))
@@ -76,7 +77,7 @@
             #expect(script.events.filter { $0 == "answer" }.count == 3)
         }
 
-        @Test func aPromptAnsweredAtTheDeadlineAfterTheRestartGetsOneMoreLook() {
+        @Test func `a prompt answered at the deadline after the restart gets one more look`() {
             let script = Script()
             script.prompts = [.zero, .seconds(2)]
             script.holdsAt = .seconds(2)
@@ -84,14 +85,14 @@
             #expect(script.events == ["wait 1.0", "answer", "wait 1.0", "answer", "wait 0.0"])
         }
 
-        @Test func aPromptThatKeepsReturningCannotHoldTheWaitUp() {
+        @Test func `a prompt that keeps returning cannot hold the wait up`() {
             let script = Script()
             script.prompts = Array(repeating: .zero, count: 100)
             #expect(!script.run(timeout: .seconds(3)))
             #expect(script.clock.elapsed == .seconds(4))
         }
 
-        @Test func aSlowPromptLookPastTheDeadlineStillLeavesALastLook() {
+        @Test func `a slow prompt look past the deadline still leaves a last look`() {
             let script = Script()
             script.answerCost = .seconds(5)
             script.holdsAt = .seconds(4)
@@ -99,7 +100,7 @@
             #expect(script.events == ["wait 1.0", "look", "wait 0.0"])
         }
 
-        @Test func lookingFirstAnswersBeforeTheFirstSliceAndKeepsTheWholeTimeout() {
+        @Test func `looking first answers before the first slice and keeps the whole timeout`() {
             let script = Script()
             script.prompts = [.zero]
             script.answerCost = .seconds(2)
@@ -110,14 +111,14 @@
             #expect(without.events == ["look first", "wait 1.0", "look"])
         }
 
-        @Test func theProbeIntervalCanBeSet() {
+        @Test func `the probe interval can be set`() {
             let script = Script()
             #expect(!script.run(timeout: .seconds(4), probe: .seconds(2)))
             #expect(script.events == ["wait 2.0", "look", "wait 2.0", "look"])
         }
 
         @MainActor
-        @Test func withNoPromptsTheConditionGetsTheWholeTimeoutAtOnce() {
+        @Test func `with no prompts the condition gets the whole timeout at once`() {
             var slices: [Duration] = []
             let met = waitAnswering([], timeout: .seconds(10), lookFirst: true, defaultApp: nil) {
                 slices.append($0)

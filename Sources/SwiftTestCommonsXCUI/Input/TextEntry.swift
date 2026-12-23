@@ -197,7 +197,7 @@
                 let application = app ?? XCUIApplication()
                 let appFrame = application.frame
                 _ = poll(timeout: timeout) {
-                    application.keyboardVisibility(appFrame: appFrame) == .shown
+                    application.keyboardVisibility(appFrame: appFrame).isShown
                         || ElementCondition.focused.holds(ElementLook(self))
                 }
             #else

@@ -9,7 +9,7 @@
     struct ElementConditionTests {
         private let missing = ElementLook(nil)
 
-        @Test func existenceAndAbsenceAreOpposites() {
+        @Test func `existence and absence are opposites`() {
             let present = ElementLook(FakeSnapshot())
             #expect(ElementCondition.exists.holds(present))
             #expect(!ElementCondition.absent.holds(present))
@@ -18,7 +18,7 @@
         }
 
         @Test(arguments: [true, false])
-        func statesAndTheirOppositesReadTheAttribute(state: Bool) {
+        func `states and their opposites read the attribute`(state: Bool) {
             let look = ElementLook(
                 FakeSnapshot {
                     $0.isEnabled = state
@@ -35,7 +35,7 @@
             #expect(ElementCondition.notHittable.holds(look) == !state)
         }
 
-        @Test func aMissingElementMeetsNoStateButNotHittableAndNegatedOnes() {
+        @Test func `a missing element meets only not hittable and negated conditions`() {
             let states: [ElementCondition] = [
                 .enabled, .disabled, .hittable, .selected, .unselected, .focused, .unfocused,
                 .label(.differs(from: "x")),
@@ -49,7 +49,7 @@
             #expect(ElementCondition.notHittable.holds(missing))
         }
 
-        @Test func textConditionsReadTheirOwnAttribute() {
+        @Test func `text conditions read their own attribute`() {
             let look = ElementLook(
                 FakeSnapshot {
                     $0.label = "Label"
@@ -67,20 +67,20 @@
         @Test(arguments: [
             XCUIElement.ElementType.textField, .secureTextField, .searchField, .textView,
         ])
-        func aTextInputWithoutAValueReadsAsEmpty(type: XCUIElement.ElementType) {
+        func `a text input without a value reads as empty`(type: XCUIElement.ElementType) {
             let field = FakeSnapshot { $0.elementType = type }
             #expect(ElementCondition.value(.empty(placeholder: "Search")).holds(ElementLook(field)))
             #expect(ElementCondition.value(.differs(from: "abc")).holds(ElementLook(field)))
         }
 
-        @Test func valuesAreComparedAsText() {
+        @Test func `values are compared as text`() {
             #expect(ElementCondition.value("1").holds(ElementLook(FakeSnapshot { $0.value = 1 })))
             #expect(ElementCondition.value("0.5").holds(ElementLook(FakeSnapshot { $0.value = 0.5 })))
             #expect(!ElementCondition.value(.empty()).holds(ElementLook(FakeSnapshot())))
             #expect(textValue(["a"]) == nil)
         }
 
-        @Test func typesAndCustomPredicatesReadTheSnapshot() {
+        @Test func `element types and custom predicates read the snapshot`() {
             let look = ElementLook(
                 FakeSnapshot {
                     $0.elementType = .slider
@@ -93,7 +93,7 @@
             #expect(twoChildren.description == "has two children")
         }
 
-        @Test func combinationsFollowTheirParts() {
+        @Test func `combinations follow their parts`() {
             let look = ElementLook(FakeSnapshot { $0.isSelected = true })
             #expect(ElementCondition.all([.enabled, .selected]).holds(look))
             #expect(!ElementCondition.all([.enabled, .unselected]).holds(look))
@@ -114,12 +114,12 @@
             (.all([]), "is anything"),
             (.any([]), "is nothing"),
         ])
-        func descriptionsNameTheCondition(condition: ElementCondition, description: String) {
+        func `descriptions name the condition`(condition: ElementCondition, description: String) {
             #expect(condition.description == description)
         }
 
         @Test(arguments: [true, false])
-        func theSelectionPredicateMatchesSelectedElements(selected: Bool) {
+        func `the selection predicate matches selected elements`(selected: Bool) {
             #expect(
                 ElementCondition.selectedPredicate.evaluate(with: ["isSelected": selected] as NSDictionary) == selected)
         }

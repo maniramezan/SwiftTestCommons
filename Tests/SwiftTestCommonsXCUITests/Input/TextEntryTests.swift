@@ -13,12 +13,12 @@
             (value: "e\u{301}", placeholder: nil, expected: 2),
             (value: "a\u{200C}b", placeholder: "Name", expected: 3),
         ])
-        func deletionsCoverEveryScalarButSkipPlaceholders(value: String, placeholder: String?, expected: Int) {
+        func `deletions cover every scalar but skip placeholders`(value: String, placeholder: String?, expected: Int) {
             #expect(deletionCount(for: value, placeholder: placeholder) == expected)
         }
 
         @Test
-        func aFieldWithoutAValueReadsAsEmpty() {
+        func `a field without a value reads as empty`() {
             #expect(fieldText(nil).isEmpty)
             #expect(fieldText("milk") == "milk")
         }
@@ -29,11 +29,13 @@
             (value: "Password", placeholder: "Password", expected: 0),
             (value: "", placeholder: "Password", expected: 0),
         ])
-        func bulletsAreCountedAndAPlaceholderIsNone(value: String?, placeholder: String?, expected: Int?) {
+        func `a secure field's bullets are counted, and a placeholder counts as none`(
+            value: String?, placeholder: String?, expected: Int?
+        ) {
             #expect(characterCount(of: value, placeholder: placeholder) == expected)
         }
 
-        @Test func deletesAndTextAreTypedTogether() {
+        @Test func `deletes and new text are typed together`() {
             let delete = XCUIKeyboardKey.delete.rawValue
             #expect(replacementKeys(deletions: 2, text: "ab") == delete + delete + "ab")
             #expect(replacementKeys(deletions: 0, text: "").isEmpty)

@@ -2,7 +2,7 @@
 # The generated project is checked in so CI needs no generator.
 name: UITestHost
 options:
-  bundleIdPrefix: dev.testcommons
+  bundleIdPrefix: dev.swifttestcommons
   deploymentTarget:
     iOS: "18.0"
   createIntermediateGroups: true
@@ -24,7 +24,7 @@ targets:
     sources: [App]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.testcommons.UITestHost
+        PRODUCT_BUNDLE_IDENTIFIER: dev.swifttestcommons.UITestHost
         INFOPLIST_KEY_NSContactsUsageDescription: Exercises answering a permission alert.
         INFOPLIST_KEY_UILaunchScreen_Generation: "YES"
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
@@ -41,7 +41,7 @@ targets:
         product: SwiftTestCommonsXCUI
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.testcommons.UITestHostUITests
+        PRODUCT_BUNDLE_IDENTIFIER: dev.swifttestcommons.UITestHostUITests
         TEST_TARGET_NAME: UITestHost
   # Runs SwiftTestCommonsUI inside the app, because UIKit draws hosted views only in a host application.
   UITestHostUnitTests:
@@ -54,7 +54,7 @@ targets:
         product: SwiftTestCommonsUI
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.testcommons.UITestHostUnitTests
+        PRODUCT_BUNDLE_IDENTIFIER: dev.swifttestcommons.UITestHostUnitTests
 schemes:
   UITestHost:
     build:

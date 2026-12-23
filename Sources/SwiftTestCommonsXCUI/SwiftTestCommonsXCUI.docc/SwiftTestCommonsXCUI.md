@@ -30,7 +30,8 @@ final class CheckoutUITests: XCTestCase {
   however many steps the call takes. Only answering a system prompt restarts it, once.
 - A helper that takes `file` and `line` fails the test when it returns `false` or `nil`. The others only
   answer: ``XCUIAutomation/XCUIElement/satisfies(_:within:answering:lookFirst:)`` asks about a state, and
-  ``XCUIAutomation/XCUIElement/scroll(revealing:until:maxAttempts:by:in:)`` scrolls.
+  ``XCUIAutomation/XCUIElement/scroll(revealing:until:maxAttempts:by:in:)`` scrolls. The
+  compiler warns when the result of a scroll that only answers is not used.
 - Failures are reported at the caller. A wrapper should accept and forward `file` and `line`.
 - Everything runs on the main actor.
 

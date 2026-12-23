@@ -12,9 +12,8 @@ concurrency:
 
 env:
   XCODE_VERSION: '26.6'
-  # Two simulators share each test run, so no test runs twice.
-  SIMULATOR_A: 'platform=iOS Simulator,name=iPhone 17,OS=latest'
-  SIMULATOR_B: 'platform=iOS Simulator,name=iPhone 17 Pro,OS=latest'
+  # Every simulator test run uses this device and a clone of it at the same time.
+  SIMULATOR_NAME: iPhone 17
   # One DerivedData folder per job, so later steps reuse what earlier steps built.
   DERIVED_DATA: ${{ github.workspace }}/.build/DerivedData
 
@@ -122,32 +121,6 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$DERIVED_DATA"
 
-      - name: Prepare both simulators concurrently
-        if: ${{ !cancelled() }}
-        timeout-minutes: 15
-        run: |
-          prepare_simulator() {
-            local destination="$1" name udid
-            name="${destination#*name=}"
-            name="${name%%,*}"
-            udid=$(xcrun simctl list devices available -j | jq -er --arg name "$name" '
-              [.devices | to_entries[] | select(.key | contains("SimRuntime.iOS-"))
-                | {version: (.key | split("iOS-")[1] | split("-") | map(tonumber)),
-                   udid: (.value[] | select(.name == $name) | .udid)}]
-              | sort_by(.version) | last | .udid')
-            xcrun simctl bootstatus "$udid" -b
-            xcrun simctl ui "$udid" appearance dark
-            xcrun simctl ui "$udid" appearance light
-          }
-          prepare_simulator "$SIMULATOR_A" &
-          first=$!
-          prepare_simulator "$SIMULATOR_B" &
-          second=$!
-          status=0
-          wait "$first" || status=1
-          wait "$second" || status=1
-          exit "$status"
-
       - name: Build the XCUI fixture app
         if: ${{ !cancelled() }}
         run: |
@@ -155,18 +128,44 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$DERIVED_DATA"
 
+      # A simulator's first boot migrates its data for minutes, and two first boots at once starve
+      # each other. A clone of a migrated simulator boots in seconds, so only one is migrated.
+      - name: Prepare a simulator and its clone
+        if: ${{ !cancelled() }}
+        timeout-minutes: 15
+        run: |
+          first=$(xcrun simctl list devices available -j | jq -er --arg name "$SIMULATOR_NAME" '
+            [.devices | to_entries[] | select(.key | contains("SimRuntime.iOS-"))
+              | {version: (.key | split("iOS-")[1] | split("-") | map(tonumber)),
+                 udid: (.value[] | select(.name == $name) | .udid)}]
+            | sort_by(.version) | last | .udid')
+          xcrun simctl bootstatus "$first" -b
+          xcrun simctl shutdown "$first"
+          second=$(xcrun simctl clone "$first" "$SIMULATOR_NAME Clone")
+          for udid in "$first" "$second"; do
+            xcrun simctl bootstatus "$udid" -b
+            # A new simulator ignores appearance changes until its appearance has changed once.
+            xcrun simctl ui "$udid" appearance dark
+            xcrun simctl ui "$udid" appearance light
+          done
+          echo "SIMULATOR_A=id=$first" >> "$GITHUB_ENV"
+          echo "SIMULATOR_B=id=$second" >> "$GITHUB_ENV"
+
+      # Both simulators run every package test at the same time. Sharing the tests would not help:
+      # xcodebuild keeps each Swift Testing bundle in one process, so it gave all of them to one
+      # simulator and left the other idle. The tests themselves take seconds.
       - name: Package tests on iOS Simulator
         if: ${{ !cancelled() }}
         run: |
           xcodebuild test-without-building -scheme SwiftTestCommons-Package \
             -destination "$SIMULATOR_A" -destination "$SIMULATOR_B" \
             -parallel-testing-enabled YES -parallel-testing-worker-count 2 \
-            -parallelize-tests-among-destinations \
             -derivedDataPath "$DERIVED_DATA" \
             -resultBundlePath PackageTests.xcresult
 
       # Runs the scheme's UI tests and its hosted rendering tests (UITestHostUnitTests). The
-      # simulators share the test classes instead of each running all of them.
+      # simulators share the XCTest classes instead of each running all of them. A class stays on one
+      # simulator, so keep classes short: the longest one can hold up the whole step.
       - name: XCUI helpers and hosted rendering in the fixture app
         if: ${{ !cancelled() }}
         run: |

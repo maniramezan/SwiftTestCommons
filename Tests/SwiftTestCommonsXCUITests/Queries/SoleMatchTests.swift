@@ -4,7 +4,7 @@
     @testable import SwiftTestCommonsXCUI
 
     struct SoleMatchTests {
-        @Test func noneAndOneAreToldApart() {
+        @Test func `no match and one match are told apart`() {
             guard case .none = SoleMatch(in: [1, 2], where: { $0 > 5 }) else {
                 Issue.record("Expected no match")
                 return
@@ -15,7 +15,7 @@
             }
         }
 
-        @Test func lookingStopsAtTheSecondMatch() {
+        @Test func `looking stops at the second match`() {
             var asked: [Int] = []
             let match = SoleMatch(in: [1, 2, 3, 4]) {
                 asked.append($0)

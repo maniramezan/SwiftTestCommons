@@ -4,7 +4,7 @@
     @testable import SwiftTestCommonsXCUI
 
     struct ControlAdjustmentsTests {
-        @Test func switchValuesAreReadAsTextOrNumbers() {
+        @Test func `switch values are read as text or numbers`() {
             #expect(switchState(of: "1") == true)
             #expect(switchState(of: "0") == false)
             #expect(switchState(of: 1) == true)

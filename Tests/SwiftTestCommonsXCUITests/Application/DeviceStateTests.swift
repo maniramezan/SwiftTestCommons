@@ -5,7 +5,7 @@
     @testable import SwiftTestCommonsXCUI
 
     struct DeviceStateTests {
-        @Test func anUnknownOrientationIsRestoredAsPortrait() {
+        @Test func `an unknown orientation is restored as portrait`() {
             #expect(restorableOrientation(.unknown) == .portrait)
             #expect(restorableOrientation(.landscapeLeft) == .landscapeLeft)
         }

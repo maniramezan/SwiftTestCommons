@@ -715,3 +715,41 @@ func readAfterRetargeting(_ link: URL, to folder: URL) throws -> String {
     return try fixtures.text(named: "item.txt")
 }
 ```
+
+### Check the result of scrolls that do not fail
+
+`scroll(revealing:until:maxAttempts:by:in:)`, `scrollToEdge(_:maxAttempts:in:)`, `pullToRefresh(in:)`,
+`moveFocus(to:pressing:maxPresses:)`, and `rotateDigitalCrown(by:until:within:maxAttempts:)` do not fail the
+test when they fall short, so the compiler now warns when their result is not used. Assert it, or call
+`scrollToHittable`, whose failure message says why the scroll ended.
+
+Before:
+
+```text
+list.scroll(revealing: .below, until: order, maxAttempts: 20)
+list.scrollToEdge(.above, maxAttempts: 10)
+```
+
+After:
+
+```swift
+import SwiftTestCommonsXCUI
+import XCTest
+
+@MainActor
+func revealOrderAndReturn(_ order: XCUIElement, in list: XCUIElement) {
+    list.scrollToHittable(order, revealing: .below, maxAttempts: 20, named: "Order")
+    XCTAssertTrue(list.scrollToEdge(.above, maxAttempts: 10))
+}
+```
+
+### Expect drags to avoid bottom bars and short regions
+
+Drags now also stay clear of toolbars and tab bars, and use the space under a floating keyboard when it is
+the larger. A vertical drag needs at least 44 visible points of height, and a horizontal one 44 of width;
+with less, the scroll ends at once instead of making drags that move nothing. Failure messages changed, so
+update any `XCTExpectFailure` that matches them:
+
+| 0.9 | 0.10 |
+|---|---|
+| `Pay was not hittable after 10 scroll gestures.` | `Pay was not hittable after 10 of 10 allowed scroll gestures.` |

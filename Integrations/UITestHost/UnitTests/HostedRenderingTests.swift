@@ -31,7 +31,7 @@ struct HostedRenderingTests {
     }
 
     @Test(arguments: [1.0, 2.0])
-    func hostedContentIsDrawnAtTheRequestedScale(scale: CGFloat) throws {
+    func `hosted content is drawn at the requested scale`(scale: CGFloat) throws {
         let blank = try withHostedView(Color.white, size: size, scale: scale) { try $0.render() }
         let hosted = HostedView(Color.red, size: size, scale: scale)
         defer { hosted.close() }
@@ -40,7 +40,7 @@ struct HostedRenderingTests {
         #expect(try hosted.waitForStableRender() == hosted.render())
     }
 
-    @Test func contentFillsTheWindowWithoutSafeAreaInsets() throws {
+    @Test func `content fills the window without safe area insets`() throws {
         let hosted = HostedView(Color.red.reportingTestFrame("content"), size: size, scale: 1)
         defer { hosted.close() }
         #expect(try hosted.reportedFrames() == ["content": CGRect(origin: .zero, size: size)])
@@ -48,14 +48,14 @@ struct HostedRenderingTests {
         #expect(Array(bytes.prefix(4)) == Array(bytes.suffix(4)))
     }
 
-    @Test func fittingWidthUsesTheIdealHeight() throws {
+    @Test func `fitting a width uses the ideal height`() throws {
         let hosted = try HostedView(Color.red.frame(height: 30), fittingWidth: 50, scale: 1)
         defer { hosted.close() }
         #expect(hosted.view.bounds.size == CGSize(width: 50, height: 30))
         #expect(try hosted.render().pixelSize == CGSize(width: 50, height: 30))
     }
 
-    @Test func largerTextNeedsMoreHeight() throws {
+    @Test func `larger text needs more height`() throws {
         let text = Text("Several words that wrap")
         let small = try HostedView(text, fittingWidth: 120, appearance: RenderAppearance(dynamicTypeSize: .small))
         defer { small.close() }
@@ -65,7 +65,7 @@ struct HostedRenderingTests {
         #expect(large.view.bounds.height > small.view.bounds.height)
     }
 
-    @Test func platformViewsReceiveEveryTraitOverride() throws {
+    @Test func `platform views receive every trait override`() throws {
         var traits: UITraitCollection?
         let appearance = RenderAppearance(
             colorScheme: .dark, colorSchemeContrast: .increased, layoutDirection: .rightToLeft,
@@ -85,7 +85,7 @@ struct HostedRenderingTests {
     }
 
     @Test(arguments: [LayoutDirection.leftToRight, .rightToLeft])
-    func reportedFramesArePhysical(direction: LayoutDirection) throws {
+    func `reported frames are physical in both layout directions`(direction: LayoutDirection) throws {
         let frames = try withHostedView(Row(), size: size, appearance: RenderAppearance(layoutDirection: direction)) {
             try $0.reportedFrames()
         }
@@ -94,14 +94,14 @@ struct HostedRenderingTests {
         #expect((first.minX < second.minX) == (direction == .leftToRight))
     }
 
-    @Test func suspendingWaitsReturnTheStableFrame() async throws {
+    @Test func `suspending waits return the stable frame`() async throws {
         let isDrawn = try await withHostedView(Color.red, size: size, scale: 1) { hosted in
             try await hosted.waitForStableRender().pixelData.contains { $0 != 0 }
         }
         #expect(isDrawn)
     }
 
-    @Test func releasingWithoutClosingTakesTheWindowDown() {
+    @Test func `releasing without closing takes the window down`() {
         var hosted: HostedView<Color>? = HostedView(Color.red, size: size)
         let window = hosted?.window
         #expect(window?.isHidden == false)

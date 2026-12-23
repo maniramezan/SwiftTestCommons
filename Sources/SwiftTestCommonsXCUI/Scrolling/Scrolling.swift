@@ -21,34 +21,26 @@
         ///   - target: The element to reveal.
         ///   - maxAttempts: The most gestures to make. Zero or less only checks the target.
         ///   - gesture: How to move the content.
-        ///   - app: The application showing this element, for its window, keyboard, and navigation
+        ///   - app: The application showing this element, for its windows, keyboard, and
         ///     bars. Pass it when the app was launched by bundle identifier; `nil` uses `XCUIApplication()`.
         /// - Returns: Whether the target is hittable.
-        @discardableResult
         public func scroll(
             revealing reveal: ScrollReveal, until target: XCUIElement, maxAttempts: Int,
             by gesture: ScrollGesture = .drag, in app: XCUIApplication? = nil
         ) -> Bool {
-            switch gesture {
-            case .drag:
-                return dragUntilHittable(target, revealing: reveal, maxAttempts: maxAttempts, in: app)
-            case .swipe(let velocity):
-                return stepUntilHittable(target, maxAttempts: maxAttempts) { _ in
-                    self.swipe(revealing: reveal, velocity: velocity)
-                }
-            #if os(macOS) || os(iOS)
-                case .wheel:
-                    return stepUntilHittable(target, maxAttempts: maxAttempts) { viewport in
-                        let delta = wheelDelta(revealing: reveal, viewport: viewport)
-                        self.scroll(byDeltaX: delta.dx, deltaY: delta.dy)
-                    }
-            #endif
+            do {
+                try bringIntoView(target, revealing: reveal, maxAttempts: maxAttempts, by: gesture, in: app)
+                return true
+            } catch {
+                return false
             }
         }
 
         /// Scrolls until `target` is hittable, failing the test when it is not.
         ///
-        /// It scrolls as ``scroll(revealing:until:maxAttempts:by:in:)`` does.
+        /// It scrolls as ``scroll(revealing:until:maxAttempts:by:in:)`` does. The failure message says
+        /// how many gestures were made, why there were no more, and the frames of the container, its
+        /// window, the keyboard, and the bars.
         ///
         /// Available on every platform except tvOS, where the remote moves focus instead.
         /// - Parameters:
@@ -56,7 +48,7 @@
         ///   - reveal: Where to look first.
         ///   - maxAttempts: The most gestures to make. Zero or less only checks the target.
         ///   - gesture: How to move the content.
-        ///   - app: The application showing this element, for its window, keyboard, and navigation
+        ///   - app: The application showing this element, for its windows, keyboard, and
         ///     bars. Pass it when the app was launched by bundle identifier; `nil` uses `XCUIApplication()`.
         ///   - name: A name for the target, used in the failure message.
         ///   - file: The file to report a failure in. Defaults to the caller's.
@@ -68,11 +60,13 @@
             by gesture: ScrollGesture = .drag, in app: XCUIApplication? = nil,
             named name: String = "Element", file: StaticString = #filePath, line: UInt = #line
         ) -> Bool {
-            if scroll(revealing: reveal, until: target, maxAttempts: maxAttempts, by: gesture, in: app) { return true }
-            XCTFail(
-                "\(name) was not hittable. Scroll attempt limit: \(max(0, maxAttempts)).\n\(target.debugDescription)",
-                file: file, line: line)
-            return false
+            do {
+                try bringIntoView(target, revealing: reveal, maxAttempts: maxAttempts, by: gesture, in: app)
+                return true
+            } catch {
+                XCTFail("\(error.message(for: name))\n\(target.debugDescription)", file: file, line: line)
+                return false
+            }
         }
 
         /// Drags this scroll container to one of its ends, without failing the test.
@@ -84,25 +78,22 @@
         /// - Parameters:
         ///   - edge: The end to scroll to, such as ``ScrollReveal/above`` for the top.
         ///   - maxAttempts: The most drags to make.
-        ///   - app: The application showing this element, for its window, keyboard, and navigation
+        ///   - app: The application showing this element, for its windows, keyboard, and
         ///     bars. Pass it when the app was launched by bundle identifier; `nil` uses `XCUIApplication()`.
         /// - Returns: Whether the end was reached.
-        @discardableResult
         public func scrollToEdge(_ edge: ScrollReveal, maxAttempts: Int, in app: XCUIApplication? = nil) -> Bool {
-            var viewport = ScrollViewport(of: app ?? XCUIApplication())
+            var reader = ScrollViewportReader(of: app ?? XCUIApplication())
             var previous: [CGRect]?
             for _ in 0..<max(0, maxAttempts) {
                 guard let tree = (try? snapshot()).map(ElementNode.init) else { continue }
                 let signature = tree.frameSignature
                 if signature == previous { return true }
                 previous = signature
-                viewport.refresh()
-                guard
-                    let drag = ScrollDrag(
-                        axis: edge.axis, container: tree.frame, window: viewport.window ?? tree.frame,
-                        keyboard: viewport.keyboard, bars: viewport.bars, target: nil, direction: edge.direction,
-                        reversed: edge.isBackward)
-                else { return false }
+                let viewport = reader.viewport(around: tree.frame)
+                guard let region = viewport.visibleRegion(of: tree.frame, along: edge.axis) else { return false }
+                let drag = ScrollDrag(
+                    axis: edge.axis, container: tree.frame, region: region, target: nil, direction: edge.direction,
+                    reversed: edge.isBackward)
                 perform(drag, container: tree.frame, origin: tree.frame)
             }
             guard let previous, let last = try? snapshot() else { return false }
@@ -115,35 +106,67 @@
         /// whether anything refreshed; wait for the change it should bring.
         ///
         /// Available on iOS, iPadOS, Mac Catalyst, visionOS, and watchOS.
-        /// - Parameter app: The application showing this element, for its window, keyboard, and navigation
+        /// - Parameter app: The application showing this element, for its windows, keyboard, and
         ///   bars. Pass it when the app was launched by bundle identifier; `nil` uses `XCUIApplication()`.
         /// - Returns: Whether the container was visible to pull.
         @available(macOS, unavailable, message: "macOS has no pull to refresh.")
-        @discardableResult
         public func pullToRefresh(in app: XCUIApplication? = nil) -> Bool {
-            var viewport = ScrollViewport(of: app ?? XCUIApplication())
-            viewport.refresh()
+            var reader = ScrollViewportReader(of: app ?? XCUIApplication())
             guard let container = try? snapshot().frame,
-                let drag = ScrollDrag(
-                    container: container, window: viewport.window ?? container, keyboard: viewport.keyboard,
-                    bars: viewport.bars, target: nil, reversed: true)
+                let region = reader.viewport(around: container).visibleRegion(of: container, along: .vertical)
             else { return false }
+            let drag = ScrollDrag(container: container, region: region, target: nil, reversed: true)
             perform(
                 drag, container: container, origin: container, velocity: .default,
                 holdDuration: ScrollDrag.refreshHoldDuration)
             return true
         }
 
+        /// Scrolls until `target` is hittable, or throws why it is not.
+        private func bringIntoView(
+            _ target: XCUIElement, revealing reveal: ScrollReveal, maxAttempts: Int, by gesture: ScrollGesture,
+            in app: XCUIApplication?
+        ) throws(ScrollFailure) {
+            switch gesture {
+            case .drag:
+                try dragUntilHittable(target, revealing: reveal, maxAttempts: maxAttempts, in: app)
+            case .swipe(let velocity):
+                try stepUntilHittable(target, maxAttempts: maxAttempts) { _ in
+                    self.swipe(revealing: reveal, velocity: velocity)
+                }
+            #if os(macOS) || os(iOS)
+                case .wheel:
+                    try stepUntilHittable(target, maxAttempts: maxAttempts) { container in
+                        let delta = wheelDelta(revealing: reveal, viewport: container)
+                        self.scroll(byDeltaX: delta.dx, deltaY: delta.dy)
+                    }
+            #endif
+            }
+        }
+
         /// Checks `target` against this element's frame and repeats `step`. The frame is read once,
         /// and again only while it is unusable.
-        func stepUntilHittable(_ target: XCUIElement, maxAttempts: Int, step: (_ viewport: CGRect) -> Void) -> Bool {
-            var viewport = CGRect.null
-            return stepUntil(maxAttempts: maxAttempts) {
-                if !FrameGeometry.isUsable(viewport) { viewport = (try? self.snapshot().frame) ?? .null }
-                return target.isSafelyHittable(within: viewport)
+        private func stepUntilHittable(
+            _ target: XCUIElement, maxAttempts: Int, step: (_ container: CGRect) -> Void
+        ) throws(ScrollFailure) {
+            var failure = ScrollFailure(maxAttempts: maxAttempts)
+            var container = CGRect.null
+            let isHittable = stepUntil(maxAttempts: maxAttempts) {
+                if !FrameGeometry.isUsable(container) {
+                    do {
+                        container = try self.snapshot().frame
+                        failure.container = container
+                        failure.snapshotError = nil
+                    } catch {
+                        failure.snapshotError = error.localizedDescription
+                    }
+                }
+                return target.isSafelyHittable(within: container)
             } step: {
-                step(viewport)
+                step(container)
+                failure.gestures += 1
             }
+            if !isHittable { throw failure }
         }
 
         private func swipe(revealing reveal: ScrollReveal, velocity: XCUIGestureVelocity) {
@@ -157,41 +180,51 @@
 
         private func dragUntilHittable(
             _ target: XCUIElement, revealing reveal: ScrollReveal, maxAttempts: Int, in app: XCUIApplication?
-        ) -> Bool {
-            var viewport = ScrollViewport(of: app ?? XCUIApplication())
+        ) throws(ScrollFailure) {
+            var reader = ScrollViewportReader(of: app ?? XCUIApplication())
+            var failure = ScrollFailure(maxAttempts: maxAttempts)
+            var origin = CGRect.null
             var identifier = ""
             var previous: [CGRect]?
             var reversed = reveal.isBackward
             for _ in 0..<max(0, maxAttempts) {
-                viewport.refresh()
                 // One snapshot of the receiver gives the containers, the target's frame, and whether
                 // the last drag moved anything.
-                guard let tree = (try? snapshot()).map(ElementNode.init) else { continue }
+                let tree: ElementNode
+                do {
+                    tree = ElementNode(try snapshot())
+                } catch {
+                    failure.snapshotError = error.localizedDescription
+                    continue
+                }
+                origin = tree.frame
                 var targetFrame = tree.frame(of: identifier)
                 if targetFrame == nil, target.exists, let found = try? target.snapshot() {
                     identifier = found.identifier
                     targetFrame = found.frame
                 }
-                let origin = tree.frame
-                let window = viewport.window ?? origin
-                if isHittableElement(frame: targetFrame, within: window, isHittable: { target.isHittable }) {
-                    return true
-                }
+                let owner = tree.owningScrollContainer(of: identifier)
+                let container = owner?.container ?? origin
+                failure.container = container
+                let window = reader.window(showing: container) ?? origin
+                if isHittableElement(frame: targetFrame, within: window, isHittable: { target.isHittable }) { return }
                 // Content that did not move after a drag has reached its end; drag back instead.
                 let signature = tree.frameSignature
                 if signature == previous { reversed.toggle() }
                 previous = signature
-                let owner = tree.owningScrollContainer(of: identifier)
-                let container = owner?.container ?? origin
-                guard
-                    let drag = ScrollDrag(
-                        axis: reveal.axis, container: container, window: window, keyboard: viewport.keyboard,
-                        bars: viewport.bars, target: owner?.target, direction: reveal.direction, reversed: reversed)
-                else { return false }
+                failure.viewport = reader.viewport(around: container)
+                guard let region = failure.viewport.visibleRegion(of: container, along: reveal.axis) else {
+                    failure.reason = .noVisibleRegion
+                    throw failure
+                }
+                let drag = ScrollDrag(
+                    axis: reveal.axis, container: container, region: region, target: owner?.target,
+                    direction: reveal.direction, reversed: reversed)
                 perform(drag, container: container, origin: origin)
+                failure.gestures += 1
             }
-            viewport.refresh()
-            return target.isSafelyHittable(within: viewport.window)
+            let window = reader.window(showing: failure.container ?? origin)
+            if !target.isSafelyHittable(within: window) { throw failure }
         }
 
         /// Performs a drag planned in `container`, from coordinates based on this element's `origin`.

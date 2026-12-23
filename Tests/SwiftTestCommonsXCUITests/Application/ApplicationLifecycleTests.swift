@@ -5,7 +5,7 @@
     @testable import SwiftTestCommonsXCUI
 
     struct ApplicationLifecycleTests {
-        @Test func statesHaveReadableNames() {
+        @Test func `states have readable names`() {
             #expect(stateName(.unknown) == "in an unknown state")
             #expect(stateName(.notRunning) == "not running")
             #expect(stateName(.runningBackground) == "running in the background")
@@ -15,7 +15,7 @@
             #endif
         }
 
-        @Test func onlyAStateWithAProcessIsRunning() {
+        @Test func `only a state with a process is running`() {
             #expect(!isRunning(.unknown))
             #expect(!isRunning(.notRunning))
             #expect(isRunning(.runningBackground))

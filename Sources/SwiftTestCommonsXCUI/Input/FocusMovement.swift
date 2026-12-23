@@ -12,7 +12,6 @@
         ///   - button: The direction to press, such as `.down`.
         ///   - maxPresses: The most presses to make. Zero or less only checks focus.
         /// - Returns: Whether the element has focus.
-        @discardableResult
         public func moveFocus(
             to element: XCUIElement, pressing button: XCUIRemote.Button, maxPresses: Int
         ) -> Bool {

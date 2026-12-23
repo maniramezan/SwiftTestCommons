@@ -6,13 +6,13 @@
     enum WaitTuning {
         /// The pause after a wait's first unmet look.
         ///
-        /// Each later pause doubles, up to ``pollMaximumInterval``, so a change that lands shortly
+        /// Each later pause doubles, up to ``pollMaxInterval``, so a change that lands shortly
         /// after a wait starts is seen within tens of milliseconds, while a long wait settles at
         /// four looks a second.
         static let pollInitialInterval: Duration = .milliseconds(50)
 
         /// The longest pause between two looks of a wait.
-        static let pollMaximumInterval: Duration = .milliseconds(250)
+        static let pollMaxInterval: Duration = .milliseconds(250)
 
         /// The longest a text entry waits, after tapping a field, for the software keyboard or
         /// focus before typing.

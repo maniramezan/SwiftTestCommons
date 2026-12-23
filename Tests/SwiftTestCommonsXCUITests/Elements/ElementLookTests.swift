@@ -10,7 +10,7 @@
             CGRect?.none, .zero, CGRect(x: 10, y: 10, width: 0, height: 44), .infinite, .null,
             CGRect(x: CGFloat.nan, y: 0, width: 80, height: 44),
         ])
-        func hittabilityIsNotAskedWithoutAUsableFrame(frame: CGRect?) {
+        func `hittability is not asked without a usable frame`(frame: CGRect?) {
             var asked = false
             let hittable = isHittableElement(frame: frame) {
                 asked = true
@@ -21,11 +21,11 @@
         }
 
         @Test(arguments: [true, false])
-        func hittabilityIsAskedForAUsableFrame(hittable: Bool) {
+        func `hittability is asked for a usable frame`(hittable: Bool) {
             #expect(isHittableElement(frame: CGRect(x: 0, y: 0, width: 80, height: 44)) { hittable } == hittable)
         }
 
-        @Test func hittabilityIsNotAskedOutsideTheViewport() {
+        @Test func `hittability is not asked outside the viewport`() {
             let viewport = CGRect(x: 0, y: 0, width: 400, height: 800)
             var asked = 0
             let ask = { () -> Bool in
@@ -45,7 +45,7 @@
             #expect(asked == 1)
         }
 
-        @Test func eachReadCrossesToTheAppAtMostOnce() {
+        @Test func `each attribute is read from the app at most once`() {
             var reads: [String] = []
             let snapshot = FakeSnapshot()
             let look = ElementLook(
@@ -66,7 +66,7 @@
             #expect(reads == ["exists", "snapshot", "hittable"])
         }
 
-        @Test func aMissingElementIsReadOnlyOnce() {
+        @Test func `a missing element is read only once`() {
             var reads = 0
             let look = ElementLook(
                 exists: { false },

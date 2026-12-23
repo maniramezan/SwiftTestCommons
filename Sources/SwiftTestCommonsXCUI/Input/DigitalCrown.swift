@@ -15,7 +15,6 @@
         ///     overlap it is not hittable.
         ///   - maxAttempts: The most rotations to make. Zero or less only checks the target.
         /// - Returns: Whether the target is hittable.
-        @discardableResult
         public func rotateDigitalCrown(
             by delta: CGFloat, until target: XCUIElement, within viewport: CGRect, maxAttempts: Int
         ) -> Bool {

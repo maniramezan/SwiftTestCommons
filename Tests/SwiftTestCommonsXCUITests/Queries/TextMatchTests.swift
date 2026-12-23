@@ -28,29 +28,29 @@
             (.empty(placeholder: "Search"), "", true),
             (.empty(placeholder: "Search"), "milk", false),
         ])
-        func comparisons(match: TextMatch, text: String, expected: Bool) {
+        func `comparisons`(match: TextMatch, text: String, expected: Bool) {
             #expect(match.matches(text) == expected, "\(match) on \(text)")
         }
 
-        @Test func missingTextNeverMatches() {
+        @Test func `missing text never matches`() {
             for match: TextMatch in ["", .differs(from: "x"), .empty(), .contains("a")] {
                 #expect(!match.matches(nil))
             }
         }
 
-        @Test func textIsLiteralInPredicates() {
+        @Test func `special characters in text are literal in predicates`() {
             let text = "it's 100% %@ \\ 'ready'"
             #expect(TextMatch.equals(text).matches(text))
             #expect(TextMatch.contains("100% %@").matches(text))
         }
 
-        @Test func literalsAndInterpolationsAreExactMatches() {
+        @Test func `literals and interpolations are exact matches`() {
             let count = 3
             let match: TextMatch = "Items: \(count)"
             #expect(match == .equals("Items: 3"))
         }
 
-        @Test func patternsMatchTheWholeText() throws {
+        @Test func `patterns match the whole text`() throws {
             let pattern = try TextMatch.regex("[0-9]+ items")
             #expect(pattern.matches("12 items"))
             #expect(!pattern.matches("12 items left"))
@@ -58,13 +58,13 @@
             #expect(try TextMatch.regex("[0-9]+ items", caseInsensitive: true).matches("12 ITEMS"))
         }
 
-        @Test func aBrokenPatternThrowsInsteadOfCrashingAtTheFirstLook() {
+        @Test func `a broken pattern throws instead of crashing at the first look`() {
             let error = #expect(throws: TextMatch.InvalidPattern.self) { try TextMatch.regex("([") }
             #expect(error?.pattern == "([")
             #expect(error?.reason.isEmpty == false)
         }
 
-        @Test func aQueryPredicateReadsTheNamedKey() {
+        @Test func `a query predicate reads the named key`() {
             let attributes: NSDictionary = ["label": "Ready", "title": "Other"]
             #expect(TextMatch.equals("Ready").predicate(forKey: "label").evaluate(with: attributes))
             #expect(!TextMatch.equals("Ready").predicate(forKey: "title").evaluate(with: attributes))
@@ -79,11 +79,11 @@
             (.empty(), "is empty"),
             (.empty(placeholder: "a"), "is empty or \"a\""),
         ])
-        func descriptionsNameTheComparison(match: TextMatch, description: String) {
+        func `descriptions name the comparison`(match: TextMatch, description: String) {
             #expect(match.description == description)
         }
 
-        @Test func patternDescriptionsShowThePattern() throws {
+        @Test func `pattern descriptions show the pattern`() throws {
             #expect(try TextMatch.regex("a+").description == "matches /a+/")
         }
     }
