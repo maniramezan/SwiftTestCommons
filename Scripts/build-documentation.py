@@ -10,14 +10,15 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULES = ("TestCommons", "TestCommonsXCUI", "TestCommonsUI")
-# TestCommonsXCUI depends on TestCommons, so these schemes build all three archives.
-SCHEMES = ("TestCommonsXCUI", "TestCommonsUI")
+MODULES = ("SwiftTestCommons", "SwiftTestCommonsXCUI", "SwiftTestCommonsUI")
+# SwiftTestCommonsXCUI depends on SwiftTestCommons, so these schemes build all three archives.
+SCHEMES = ("SwiftTestCommonsXCUI", "SwiftTestCommonsUI")
 
 OUTPUT = ROOT / ".build" / "documentation"
 PRODUCTS = OUTPUT / "Build" / "Products" / "Debug-iphonesimulator"
@@ -211,29 +212,42 @@ def check_macos(log):
     print(f"macOS: links resolve, except {len(expected)} to API that differs from iOS")
 
 
+def check_manifest(code):
+    with tempfile.TemporaryDirectory() as directory:
+        manifest = Path(directory) / "Package.swift"
+        manifest.write_text(
+            '// swift-tools-version: 6.2\nimport PackageDescription\n'
+            'let package = Package(name: "ExampleApp",\n' + code + '\n)\n'
+        )
+        subprocess.run(["swift", "package", "dump-package"], cwd=directory,
+                       stdout=subprocess.DEVNULL, check=True)
+
+
 def swift_examples():
     """Yields a name and the code of every complete Swift example in the README and the guides."""
     documents = [ROOT / "README.md"]
     for module in MODULES:
-        documents += sorted((ROOT / "Sources" / module / f"{module}.docc").glob("*.md"))
+        documents += sorted((ROOT / "Sources" / module / f"{module}.docc").rglob("*.md"))
     for document in documents:
         blocks = re.findall(r"```swift\n(.*?)\n```", document.read_text(), re.DOTALL)
         for number, code in enumerate(blocks, 1):
-            # Package manifest excerpts do not compile on their own.
-            if ".package(url:" not in code:
-                yield f"{document.stem}-{number}", code
+            if ".package(url:" in code:
+                check_manifest(code)
+            else:
+                path = document.relative_to(ROOT).with_suffix("")
+                yield f"{'-'.join(path.parts)}-{number}", code
 
 
-def check_examples():
+def check_examples(samples, platform, target, products):
     sdk = Path(subprocess.check_output(
-        ["xcrun", "--sdk", "iphonesimulator", "--show-sdk-path"], text=True
+        ["xcrun", "--sdk", platform, "--show-sdk-path"], text=True
     ).strip())
     compiler = Path(subprocess.check_output(
         ["xcrun", "--find", "swiftc"], text=True
     ).strip())
     testing_plugin = compiler.parent.parent / "lib/swift/host/plugins/testing/libTestingMacros.dylib"
-    examples = OUTPUT / "examples"
-    examples.mkdir(exist_ok=True)
+    examples = OUTPUT / "examples" / platform
+    examples.mkdir(parents=True, exist_ok=True)
 
     def type_check(example):
         name, code = example
@@ -241,16 +255,18 @@ def check_examples():
         source.write_text(code + "\n")
         return subprocess.run([
             "xcrun", "swiftc", "-typecheck", "-swift-version", "6",
-            "-target", "arm64-apple-ios18.0-simulator", "-sdk", str(sdk),
-            "-I", str(PRODUCTS),
+            "-target", target, "-sdk", str(sdk),
+            "-I", str(products),
             "-I", str(sdk.parents[1] / "usr" / "lib"),
             "-F", str(sdk.parents[1] / "Library" / "Frameworks"),
             "-load-plugin-library", str(testing_plugin),
             str(source),
         ], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
-    with ThreadPoolExecutor(max_workers=os.cpu_count()) as pool:
-        results = list(pool.map(type_check, swift_examples()))
+    if platform == "macosx":
+        samples = [(name, code) for name, code in samples if "import SwiftTestCommonsXCUI" not in code]
+    with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
+        results = list(pool.map(type_check, samples))
     if not results:
         raise SystemExit("No Swift examples found")
     for result in results:
@@ -259,7 +275,7 @@ def check_examples():
     failures = sum(1 for result in results if result.returncode)
     if failures:
         raise SystemExit(f"{failures} of {len(results)} Swift examples do not type-check")
-    print(f"Type-checked {len(results)} Swift examples from the README and the guides")
+    print(f"Type-checked {len(results)} Swift examples for {platform}")
 
 
 if __name__ == "__main__":
@@ -267,4 +283,6 @@ if __name__ == "__main__":
     for module in MODULES:
         check_coverage(module)
     check_macos(macos_log)
-    check_examples()
+    samples = list(swift_examples())
+    check_examples(samples, "iphonesimulator", "arm64-apple-ios18.0-simulator", PRODUCTS)
+    check_examples(samples, "macosx", "arm64-apple-macosx15.0", MACOS_PRODUCTS)

@@ -25,11 +25,11 @@ SOURCES = ROOT / "Sources"
 # Minimum line coverage (percent) for each target's sources. Raise these as tests
 # improve; never lower them to make a pull request pass.
 TARGET_THRESHOLDS = {
-    "TestCommons": 99.0,
-    "TestCommonsUI": 98.0,
+    "SwiftTestCommons": 99.0,
+    "SwiftTestCommonsUI": 99.0,
     # XCUIElement-driven waits need a UI-test host application; this floor covers the
     # pure logic extracted from them and keeps new untested code from lowering it.
-    "TestCommonsXCUI": 48.0,
+    "SwiftTestCommonsXCUI": 52.0,
 }
 # Targets added later must meet this floor until they get an explicit entry.
 DEFAULT_TARGET_THRESHOLD = 95.0
@@ -37,7 +37,7 @@ DEFAULT_TARGET_THRESHOLD = 95.0
 # Minimum coverage (percent) of executable lines changed relative to --diff-base.
 DIFF_THRESHOLD = 90.0
 # Targets whose changed lines cannot be exercised by `swift test` alone.
-DIFF_EXEMPT_TARGETS = {"TestCommonsXCUI"}
+DIFF_EXEMPT_TARGETS = {"SwiftTestCommonsXCUI"}
 
 
 def run(command, **kwargs):

@@ -1,4 +1,4 @@
-import TestCommonsXCUI
+import SwiftTestCommonsXCUI
 import XCTest
 
 final class KeyboardUITests: XCTestCase {
@@ -88,6 +88,17 @@ final class KeyboardUITests: XCTestCase {
         }
         XCTAssertTrue(app.dismissKeyboard(by: custom, timeout: .seconds(10)))
         XCTAssertTrue(app.waitForKeyboardHidden(timeout: .seconds(1)))
+    }
+
+    /// iOS 26 reports a landscape keyboard and its keys in portrait coordinates.
+    @MainActor
+    func testALandscapeKeyboardIsSeenAndDismissed() {
+        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
+        let app = launchFixture("text", orientation: .landscapeLeft)
+        XCTAssertTrue(app.textFields["name"].tapWhenHittable(timeout: .seconds(10), named: "Name"))
+        XCTAssertTrue(app.waitForKeyboard(timeout: .seconds(10)))
+        XCTAssertTrue(app.dismissKeyboard(by: .returnKey(), timeout: .seconds(10)))
+        XCTAssertFalse(app.isKeyboardShown)
     }
 
     /// The keyboard's keys with `identifier`, matched the way the return key dismissal finds them.

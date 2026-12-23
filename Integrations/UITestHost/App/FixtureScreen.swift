@@ -20,6 +20,7 @@ struct FixtureScreen: View {
         case "prompts": PromptsScreen()
         case "sheet-list": SheetListScreen()
         case "sheet-list-accessory": SheetListScreen(showsKeyboardAccessory: true)
+        case "bottom-bars": BottomBarsScreen()
         default: Text("Unknown fixture screen").accessibilityIdentifier("unknown")
         }
     }
