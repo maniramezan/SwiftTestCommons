@@ -43,7 +43,8 @@ func revealLastPage(in app: XCUIApplication, direction: ReadingDirection) -> Boo
 
 - ``ScrollGesture/drag``, the default, moves about two thirds of a screen and stops without momentum. It
   goes toward the target once its frame is known and turns back at the end of the content. It stays inside
-  the window and above the keyboard. Give the target a unique accessibility identifier.
+  the window, below a navigation bar, and above the keyboard. Give the target a unique accessibility
+  identifier.
 - ``ScrollGesture/swipe(_:)`` covers long content in fewer steps, but can carry a small target past the
   viewport. Pass `.slow` for shorter steps.
 - ``ScrollGesture/wheel`` turns the scroll wheel, on macOS and wherever a pointer is supported.
@@ -52,8 +53,8 @@ With drags the receiver can be the application, as for a layout with several pan
 the smallest scroll container that holds the target. An element that a lazy list has not created yet has
 no known container, so call the list itself then.
 
-Pass `in: app` when the application was launched by bundle identifier, so the window and keyboard frames
-come from it.
+Pass `in: app` when the application was launched by bundle identifier, so the window, keyboard,
+and navigation bar frames come from it.
 
 ### Reach an end, or refresh
 

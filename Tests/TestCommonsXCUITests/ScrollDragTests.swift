@@ -51,6 +51,55 @@
             #expect(drag.start.y == 352)
         }
 
+        @Test(arguments: [false, true])
+        func dragsStartBelowANavigationBarOverTheContainer(reversed: Bool) throws {
+            let container = CGRect(x: 0, y: 0, width: 800, height: 400)
+            let screen = container
+            let bar = CGRect(x: 0, y: 20, width: 800, height: 60)
+            let keyboard = CGRect(x: 0, y: 240, width: 800, height: 160)
+            let unclipped = try #require(
+                ScrollDrag(container: container, window: screen, keyboard: keyboard, target: nil, reversed: true))
+            #expect(unclipped.start.y < bar.maxY)
+            let drag = try #require(
+                ScrollDrag(
+                    container: container, window: screen, keyboard: keyboard, bars: [bar], target: nil,
+                    reversed: reversed))
+            for point in [drag.start, drag.end] {
+                #expect(point.y > bar.maxY)
+                #expect(point.y < keyboard.minY)
+            }
+            #expect((drag.start.y < drag.end.y) == reversed)
+        }
+
+        @Test
+        func aTargetUnderANavigationBarLiesAboveTheViewport() throws {
+            let bar = CGRect(x: 0, y: 20, width: 956, height: 60)
+            let target = CGRect(x: 500, y: 50, width: 200, height: 20)
+            let drag = try #require(
+                ScrollDrag(container: window, window: window, keyboard: nil, bars: [bar], target: target))
+            #expect(drag.start.y < drag.end.y)
+        }
+
+        @Test(arguments: [
+            CGRect(x: 0, y: 20, width: 400, height: 60), CGRect(x: 462, y: 360, width: 494, height: 60),
+            CGRect(x: 462, y: -80, width: 494, height: 60), CGRect(x: 462, y: 0, width: 494, height: 440), .zero, .null,
+        ])
+        func aBarThatDoesNotCoverTheTopDoesNotClipTheViewport(bar: CGRect) throws {
+            let clipped = try #require(
+                ScrollDrag(container: detail, window: window, keyboard: nil, bars: [bar], target: nil))
+            let free = try #require(ScrollDrag(container: detail, window: window, keyboard: nil, target: nil))
+            #expect(clipped.start == free.start)
+            #expect(clipped.end == free.end)
+        }
+
+        @Test
+        func aBarAndKeyboardThatMeetLeaveNoGesture() {
+            let bar = CGRect(x: 462, y: 0, width: 494, height: 100)
+            let keyboard = CGRect(x: 0, y: 90, width: 956, height: 350)
+            #expect(
+                ScrollDrag(container: detail, window: window, keyboard: keyboard, bars: [bar], target: nil) == nil)
+        }
+
         @Test(arguments: [ScrollDrag.Axis.vertical, .horizontal])
         func eachDragStepsLessThanOneViewport(axis: ScrollDrag.Axis) throws {
             let drag = try #require(

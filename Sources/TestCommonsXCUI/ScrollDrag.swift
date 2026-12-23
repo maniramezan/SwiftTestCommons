@@ -23,7 +23,11 @@
         let start: CGPoint
         let end: CGPoint
 
-        /// Plans a drag within the visible part of `container`, above any keyboard.
+        /// Plans a drag within the visible part of `container`, below any bar over its top and above
+        /// any keyboard.
+        ///
+        /// Content scrolls under a navigation bar, so a container's frame can include one. A drag
+        /// that starts on the bar does not scroll the content, and in a sheet it moves the sheet.
         ///
         /// Vertical drags reveal content below unless the target lies above the viewport.
         /// Horizontal drags reveal content after the viewport in `direction` unless the
@@ -31,14 +35,17 @@
         /// stopped moving because the scroll reached its end; a target beyond the viewport
         /// always decides the direction.
         init?(
-            axis: Axis = .vertical, container: CGRect, window: CGRect, keyboard: CGRect?, target: CGRect?,
-            direction: ReadingDirection = .leftToRight, reversed: Bool = false
+            axis: Axis = .vertical, container: CGRect, window: CGRect, keyboard: CGRect?, bars: [CGRect] = [],
+            target: CGRect?, direction: ReadingDirection = .leftToRight, reversed: Bool = false
         ) {
             var viewport = container.intersection(window)
+            let top = Self.contentTop(of: viewport, below: bars)
             // A hidden keyboard can keep an empty frame inside the window, which covers nothing.
             if let keyboard, keyboardVisibility(of: [keyboard], appFrame: viewport) == .shown {
                 viewport.size.height = max(0, keyboard.standardized.minY - viewport.minY)
             }
+            viewport.size.height = max(0, viewport.maxY - top)
+            viewport.origin.y = top
             guard !viewport.isNull && !viewport.isEmpty else { return nil }
             let target = target.flatMap { $0.isEmpty ? nil : $0 }
             switch axis {
@@ -71,6 +78,18 @@
                 start = CGPoint(x: revealLeft ? leftX : rightX, y: y)
                 end = CGPoint(x: revealLeft ? rightX : leftX, y: y)
             }
+        }
+
+        /// Where the content of `viewport` begins below the bars that lie over its upper half.
+        ///
+        /// A bar that covers the whole viewport holds the container instead of overlapping it, so it
+        /// is ignored, as is a bar in another pane.
+        private static func contentTop(of viewport: CGRect, below bars: [CGRect]) -> CGFloat {
+            bars.filter { bar in
+                FrameGeometry.isUsable(bar) && FrameGeometry.overlaps(bar, viewport)
+                    && bar.midY < viewport.midY && bar.maxY < viewport.maxY
+            }
+            .map(\.maxY).reduce(viewport.minY, max)
         }
     }
 #endif

@@ -36,6 +36,20 @@
             #expect(reads == 1)
         }
 
+        @Test func theBarsAreReadBeforeEveryGesture() {
+            let expanded = CGRect(x: 0, y: 60, width: 400, height: 100)
+            let collapsed = CGRect(x: 0, y: 60, width: 400, height: 50)
+            var frames = [[expanded], [collapsed], []]
+            var viewport = ScrollViewport(
+                window: { window }, keyboard: { nil }, bars: { frames.removeFirst() })
+            viewport.refresh()
+            #expect(viewport.bars == [expanded])
+            viewport.refresh()
+            #expect(viewport.bars == [collapsed])
+            viewport.refresh()
+            #expect(viewport.bars.isEmpty)
+        }
+
         @Test func aShownKeyboardIsReadAgainUntilItLeaves() {
             let shown = CGRect(x: 0, y: 500, width: 400, height: 300)
             var frames: [CGRect] = [shown, shown, shown.offsetBy(dx: 0, dy: 300)]

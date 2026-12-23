@@ -21,8 +21,8 @@
         ///   - target: The element to reveal.
         ///   - maxAttempts: The most gestures to make. Zero or less only checks the target.
         ///   - gesture: How to move the content.
-        ///   - app: The application showing this element, for its window and keyboard. Pass it when the
-        ///     app was launched by bundle identifier; `nil` uses `XCUIApplication()`.
+        ///   - app: The application showing this element, for its window, keyboard, and navigation
+        ///     bars. Pass it when the app was launched by bundle identifier; `nil` uses `XCUIApplication()`.
         /// - Returns: Whether the target is hittable.
         @discardableResult
         public func scroll(
@@ -56,8 +56,8 @@
         ///   - reveal: Where to look first.
         ///   - maxAttempts: The most gestures to make. Zero or less only checks the target.
         ///   - gesture: How to move the content.
-        ///   - app: The application showing this element, for its window and keyboard. Pass it when the
-        ///     app was launched by bundle identifier; `nil` uses `XCUIApplication()`.
+        ///   - app: The application showing this element, for its window, keyboard, and navigation
+        ///     bars. Pass it when the app was launched by bundle identifier; `nil` uses `XCUIApplication()`.
         ///   - name: A name for the target, used in the failure message.
         ///   - file: The file to report a failure in. Defaults to the caller's.
         ///   - line: The line to report a failure at. Defaults to the caller's.
@@ -84,8 +84,8 @@
         /// - Parameters:
         ///   - edge: The end to scroll to, such as ``ScrollReveal/above`` for the top.
         ///   - maxAttempts: The most drags to make.
-        ///   - app: The application showing this element, for its window and keyboard. Pass it when the
-        ///     app was launched by bundle identifier; `nil` uses `XCUIApplication()`.
+        ///   - app: The application showing this element, for its window, keyboard, and navigation
+        ///     bars. Pass it when the app was launched by bundle identifier; `nil` uses `XCUIApplication()`.
         /// - Returns: Whether the end was reached.
         @discardableResult
         public func scrollToEdge(_ edge: ScrollReveal, maxAttempts: Int, in app: XCUIApplication? = nil) -> Bool {
@@ -100,7 +100,8 @@
                 guard
                     let drag = ScrollDrag(
                         axis: edge.axis, container: tree.frame, window: viewport.window ?? tree.frame,
-                        keyboard: viewport.keyboard, target: nil, direction: edge.direction, reversed: edge.isBackward)
+                        keyboard: viewport.keyboard, bars: viewport.bars, target: nil, direction: edge.direction,
+                        reversed: edge.isBackward)
                 else { return false }
                 perform(drag, container: tree.frame, origin: tree.frame)
             }
@@ -114,8 +115,8 @@
         /// whether anything refreshed; wait for the change it should bring.
         ///
         /// Available on iOS, iPadOS, Mac Catalyst, visionOS, and watchOS.
-        /// - Parameter app: The application showing this element, for its window and keyboard. Pass it
-        ///   when the app was launched by bundle identifier; `nil` uses `XCUIApplication()`.
+        /// - Parameter app: The application showing this element, for its window, keyboard, and navigation
+        ///   bars. Pass it when the app was launched by bundle identifier; `nil` uses `XCUIApplication()`.
         /// - Returns: Whether the container was visible to pull.
         @available(macOS, unavailable, message: "macOS has no pull to refresh.")
         @discardableResult
@@ -125,7 +126,7 @@
             guard let container = try? snapshot().frame,
                 let drag = ScrollDrag(
                     container: container, window: viewport.window ?? container, keyboard: viewport.keyboard,
-                    target: nil, reversed: true)
+                    bars: viewport.bars, target: nil, reversed: true)
             else { return false }
             perform(
                 drag, container: container, origin: container, velocity: .default,
@@ -185,7 +186,7 @@
                 guard
                     let drag = ScrollDrag(
                         axis: reveal.axis, container: container, window: window, keyboard: viewport.keyboard,
-                        target: owner?.target, direction: reveal.direction, reversed: reversed)
+                        bars: viewport.bars, target: owner?.target, direction: reveal.direction, reversed: reversed)
                 else { return false }
                 perform(drag, container: container, origin: origin)
             }
