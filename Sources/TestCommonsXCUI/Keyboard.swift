@@ -156,6 +156,15 @@
             return TestCommonsXCUI.keyboardVisibility(of: frames, appFrame: appFrame)
         }
 
+        /// The frames of the on-screen keyboard's keys that match `predicate`, in the app's coordinates.
+        func keyFrames(matching predicate: NSPredicate, appFrame: CGRect) -> [CGRect] {
+            let frames = snapshotFrames(of: keyboards.buttons.matching(predicate))
+            guard !frames.isEmpty, let keyboard = try? keyboards.firstMatch.snapshot().frame,
+                let rotation = KeyboardRotation(of: keyboard, in: appFrame)
+            else { return frames }
+            return frames.map { rotation.apply(to: $0, in: appFrame) }
+        }
+
         /// Taps the center of `frame`, given in screen coordinates. A coordinate tap resolves no
         /// element, so it cannot fail on one that changed since it was read.
         func tapCenter(of frame: CGRect, appFrame: CGRect) {

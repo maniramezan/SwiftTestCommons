@@ -29,19 +29,33 @@
             revealing reveal: ScrollReveal, until target: XCUIElement, maxAttempts: Int,
             by gesture: ScrollGesture = .drag, in app: XCUIApplication? = nil
         ) -> Bool {
+            scrollCountingGestures(revealing: reveal, until: target, maxAttempts: maxAttempts, by: gesture, in: app)
+                .isHittable
+        }
+
+        /// Scrolls as ``scroll(revealing:until:maxAttempts:by:in:)`` does, and counts the gestures made.
+        private func scrollCountingGestures(
+            revealing reveal: ScrollReveal, until target: XCUIElement, maxAttempts: Int, by gesture: ScrollGesture,
+            in app: XCUIApplication?
+        ) -> (isHittable: Bool, gestures: Int) {
+            var gestures = 0
             switch gesture {
             case .drag:
                 return dragUntilHittable(target, revealing: reveal, maxAttempts: maxAttempts, in: app)
             case .swipe(let velocity):
-                return stepUntilHittable(target, maxAttempts: maxAttempts) { _ in
+                let isHittable = stepUntilHittable(target, maxAttempts: maxAttempts) { _ in
                     self.swipe(revealing: reveal, velocity: velocity)
+                    gestures += 1
                 }
+                return (isHittable, gestures)
             #if os(macOS) || os(iOS)
                 case .wheel:
-                    return stepUntilHittable(target, maxAttempts: maxAttempts) { viewport in
+                    let isHittable = stepUntilHittable(target, maxAttempts: maxAttempts) { viewport in
                         let delta = wheelDelta(revealing: reveal, viewport: viewport)
                         self.scroll(byDeltaX: delta.dx, deltaY: delta.dy)
+                        gestures += 1
                     }
+                    return (isHittable, gestures)
             #endif
             }
         }
@@ -68,17 +82,21 @@
             by gesture: ScrollGesture = .drag, in app: XCUIApplication? = nil,
             named name: String = "Element", file: StaticString = #filePath, line: UInt = #line
         ) -> Bool {
-            if scroll(revealing: reveal, until: target, maxAttempts: maxAttempts, by: gesture, in: app) { return true }
+            let (isHittable, gestures) = scrollCountingGestures(
+                revealing: reveal, until: target, maxAttempts: maxAttempts, by: gesture, in: app)
+            if isHittable { return true }
             XCTFail(
-                "\(name) was not hittable after \(max(0, maxAttempts)) scroll gestures.\n\(target.debugDescription)",
+                scrollFailureMessage(name: name, gestures: gestures, maxAttempts: maxAttempts)
+                    + "\n\(target.debugDescription)",
                 file: file, line: line)
             return false
         }
 
         /// Drags this scroll container to one of its ends, without failing the test.
         ///
-        /// The end is reached when a drag moves nothing, which takes one drag more than the distance
-        /// does. Content that loads more as it scrolls may never reach it.
+        /// These drags are fast and the content coasts after them, because nothing on the way matters.
+        /// The end is reached when two drags in a row move nothing, or the last one allowed does.
+        /// Content that loads more as it scrolls may never reach it.
         ///
         /// Available on every platform except tvOS, where the remote moves focus instead.
         /// - Parameters:
@@ -90,12 +108,11 @@
         @discardableResult
         public func scrollToEdge(_ edge: ScrollReveal, maxAttempts: Int, in app: XCUIApplication? = nil) -> Bool {
             var viewport = ScrollViewport(of: app ?? XCUIApplication())
-            var previous: [CGRect]?
+            var progress = ScrollProgress()
             for _ in 0..<max(0, maxAttempts) {
                 guard let tree = (try? snapshot()).map(ElementNode.init) else { continue }
-                let signature = tree.frameSignature
-                if signature == previous { return true }
-                previous = signature
+                progress.record(tree.scrollPosition)
+                if progress.hasReachedEnd() { return true }
                 viewport.refresh()
                 guard
                     let drag = ScrollDrag(
@@ -103,10 +120,12 @@
                         keyboard: viewport.keyboard, bars: viewport.bars, target: nil, direction: edge.direction,
                         reversed: edge.isBackward)
                 else { return false }
-                perform(drag, container: tree.frame, origin: tree.frame)
+                // Coasting saves drags here, and no target can be skipped.
+                perform(drag, container: tree.frame, origin: tree.frame, velocity: .fast)
             }
-            guard let previous, let last = try? snapshot() else { return false }
-            return ElementNode(last).frameSignature == previous
+            guard let last = try? snapshot() else { return false }
+            progress.record(ElementNode(last).scrollPosition)
+            return progress.unmovedDrags > 0
         }
 
         /// Pulls this scroll container down and releases it, as to refresh its content.
@@ -157,10 +176,11 @@
 
         private func dragUntilHittable(
             _ target: XCUIElement, revealing reveal: ScrollReveal, maxAttempts: Int, in app: XCUIApplication?
-        ) -> Bool {
+        ) -> (isHittable: Bool, gestures: Int) {
+            var gestures = 0
             var viewport = ScrollViewport(of: app ?? XCUIApplication())
             var identifier = ""
-            var previous: [CGRect]?
+            var progress = ScrollProgress()
             var reversed = reveal.isBackward
             for _ in 0..<max(0, maxAttempts) {
                 viewport.refresh()
@@ -168,35 +188,36 @@
                 // the last drag moved anything.
                 guard let tree = (try? snapshot()).map(ElementNode.init) else { continue }
                 var targetFrame = tree.frame(of: identifier)
-                if targetFrame == nil, let found = try? target.snapshot() {
+                // Asking whether the target exists first avoids the seconds a failing snapshot retries.
+                if targetFrame == nil, target.exists, let found = try? target.snapshot() {
                     identifier = found.identifier
                     targetFrame = found.frame
                 }
                 let origin = tree.frame
                 let window = viewport.window ?? origin
                 if isHittableElement(frame: targetFrame, within: window, isHittable: { target.isHittable }) {
-                    return true
+                    return (true, gestures)
                 }
-                // Content that did not move after a drag has reached its end; drag back instead.
-                let signature = tree.frameSignature
-                if signature == previous { reversed.toggle() }
-                previous = signature
+                // At the end of the content, drag back instead.
+                progress.record(tree.scrollPosition)
+                if progress.hasReachedEnd() { reversed.toggle() }
                 let owner = tree.owningScrollContainer(of: identifier)
                 let container = owner?.container ?? origin
                 guard
                     let drag = ScrollDrag(
                         axis: reveal.axis, container: container, window: window, keyboard: viewport.keyboard,
                         bars: viewport.bars, target: owner?.target, direction: reveal.direction, reversed: reversed)
-                else { return false }
+                else { return (false, gestures) }
                 perform(drag, container: container, origin: origin)
+                gestures += 1
             }
             viewport.refresh()
-            return target.isSafelyHittable(within: viewport.window)
+            return (target.isSafelyHittable(within: viewport.window), gestures)
         }
 
         /// Performs a drag planned in `container`, from coordinates based on this element's `origin`.
         private func perform(
-            _ drag: ScrollDrag, container: CGRect, origin: CGRect, velocity: XCUIGestureVelocity = .fast,
+            _ drag: ScrollDrag, container: CGRect, origin: CGRect, velocity: XCUIGestureVelocity = ScrollDrag.velocity,
             holdDuration: TimeInterval = ScrollDrag.holdDuration
         ) {
             let offset = CGVector(dx: container.minX - origin.minX, dy: container.minY - origin.minY)
@@ -206,6 +227,13 @@
                 thenDragTo: base.withOffset(CGVector(dx: offset.dx + drag.end.x, dy: offset.dy + drag.end.y)),
                 withVelocity: velocity, thenHoldForDuration: holdDuration)
         }
+    }
+
+    /// Says how many of the allowed gestures a failed scroll made, and why it made fewer.
+    func scrollFailureMessage(name: String, gestures: Int, maxAttempts: Int) -> String {
+        let made = "\(name) was not hittable after \(gestures) scroll gestures"
+        guard gestures < maxAttempts else { return made + "." }
+        return made + " of \(maxAttempts) allowed: the container could not be read, or had no visible area to drag in."
     }
 
     /// The scroll wheel deltas that move the content most of a viewport toward `reveal`.

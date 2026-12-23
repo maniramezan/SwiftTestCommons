@@ -12,8 +12,10 @@
     public enum ScrollGesture: Sendable, Equatable {
         /// Short drags that stop without momentum.
         ///
-        /// Each covers about two thirds of the visible part of the scroll container that owns the
-        /// target, above any keyboard, so nothing is skipped. This is the most dependable choice.
+        /// Each covers at most two thirds of the visible part of the scroll container that owns the
+        /// target, between a navigation bar and the keyboard with its accessory view, so nothing is
+        /// skipped. This is the most dependable choice. A keyboard leaves little room in landscape, so
+        /// allow more attempts there.
         case drag
         /// Swipes across the receiver at a velocity.
         ///

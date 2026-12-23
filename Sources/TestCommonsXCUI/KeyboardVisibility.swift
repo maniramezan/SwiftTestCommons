@@ -24,7 +24,7 @@
                 unreadable = true
                 continue
             }
-            let visible = frame.standardized.intersection(appFrame)
+            let visible = KeyboardRotation.upright(frame.standardized, in: appFrame).intersection(appFrame)
             if !visible.isNull && visible.width >= 1 && visible.height >= 1 {
                 return .shown
             }

@@ -66,8 +66,9 @@
         /// - Returns: The dismissal.
         public static func returnKey(identifiers: [String] = returnKeyIdentifiers) -> KeyboardDismissal {
             KeyboardDismissal { app, appFrame, _, _ in
-                let keys = app.keyboards.buttons.matching(NSPredicate(format: "identifier IN %@", identifiers))
-                if let frame = singleTappableFrame(among: snapshotFrames(of: keys), appFrame: appFrame) {
+                let keys = app.keyFrames(
+                    matching: NSPredicate(format: "identifier IN %@", identifiers), appFrame: appFrame)
+                if let frame = singleTappableFrame(among: keys, appFrame: appFrame) {
                     app.tapCenter(of: frame, appFrame: appFrame)
                 } else {
                     app.typeText(XCUIKeyboardKey.return.rawValue)
@@ -85,8 +86,8 @@
         /// - Returns: The dismissal.
         public static func hideKey(labels: [String] = hideKeyLabels) -> KeyboardDismissal {
             KeyboardDismissal { app, appFrame, file, line in
-                let keys = app.keyboards.buttons.matching(NSPredicate(format: "label IN %@", labels))
-                guard let frame = singleTappableFrame(among: snapshotFrames(of: keys), appFrame: appFrame) else {
+                let keys = app.keyFrames(matching: NSPredicate(format: "label IN %@", labels), appFrame: appFrame)
+                guard let frame = singleTappableFrame(among: keys, appFrame: appFrame) else {
                     XCTFail(
                         "Found no single on-screen keyboard key labeled \(labels) to hide the keyboard.\n\(app.keyboards.debugDescription)",
                         file: file, line: line)

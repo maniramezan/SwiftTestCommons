@@ -34,6 +34,19 @@ final class KeyboardUITests: XCTestCase {
     }
 
     @MainActor
+    func testTheReturnKeyDismissesTheKeyboardInLandscape() {
+        // Leaves the device upright for whatever runs next, also after a failure stops the test.
+        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
+        let app = launchFixture("text", orientation: .landscapeLeft)
+        let name = app.textFields["name"]
+        XCTAssertTrue(name.waitToBeHittable(timeout: .seconds(10), named: "Name"))
+        name.tap()
+        XCTAssertTrue(app.waitForKeyboard(timeout: .seconds(10)))
+        XCTAssertTrue(app.dismissKeyboard(by: .returnKey(), timeout: .seconds(10)))
+        XCTAssertFalse(app.isKeyboardShown)
+    }
+
+    @MainActor
     func testOtherDismissals() {
         let app = launchFixture("text")
         let name = app.textFields["name"]

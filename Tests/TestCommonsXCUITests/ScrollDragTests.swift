@@ -111,6 +111,22 @@
         }
 
         @Test
+        func aFailedScrollReportsTheGesturesItMade() {
+            #expect(
+                scrollFailureMessage(name: "Row", gestures: 3, maxAttempts: 3)
+                    == "Row was not hittable after 3 scroll gestures.")
+            #expect(
+                scrollFailureMessage(name: "Row", gestures: 0, maxAttempts: 30)
+                    .hasPrefix("Row was not hittable after 0 scroll gestures of 30 allowed"))
+        }
+
+        /// iOS 27 simulators can coast from about 275 points per second.
+        @Test
+        func dragsAreTooSlowToCoast() {
+            #expect((1...250).contains(ScrollDrag.velocity.rawValue))
+        }
+
+        @Test
         func targetAboveViewportReversesTheDrag() throws {
             let container = CGRect(x: 462, y: 100, width: 494, height: 340)
             let target = CGRect(x: 544, y: 51, width: 180, height: 24)

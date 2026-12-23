@@ -35,14 +35,16 @@ final class DeviceUITests: XCTestCase {
 
     @MainActor
     func testTheOrientationIsRestored() async {
-        let before = XCUIDevice.shared.orientation
+        // Starting from landscape would hide a turn that is never undone.
+        XCUIDevice.shared.orientation = .portrait
         let during = XCUIDevice.shared.withOrientation(.landscapeLeft) { XCUIDevice.shared.orientation }
         XCTAssertEqual(during, .landscapeLeft)
-        XCTAssertEqual(XCUIDevice.shared.orientation, before == .unknown ? .portrait : before)
+        XCTAssertEqual(XCUIDevice.shared.orientation, .portrait)
         let duringAsync = await XCUIDevice.shared.withOrientation(.landscapeRight) {
             await Task.yield()
             return XCUIDevice.shared.orientation
         }
         XCTAssertEqual(duringAsync, .landscapeRight)
+        XCTAssertEqual(XCUIDevice.shared.orientation, .portrait)
     }
 }

@@ -94,10 +94,7 @@ final class SystemPromptUITests: XCTestCase {
 
     @MainActor
     func testAPermissionAlertIsAnswered() {
-        let app = XCUIApplication()
-        app.resetPermissions(for: [.contacts])
-        app.launchArguments = ["-FixtureScreen", "prompts"]
-        app.launch()
+        let app = launchFixture("prompts") { $0.resetPermissions(for: [.contacts]) }
         XCTAssertTrue(app.buttons["contacts"].tapWhenHittable(timeout: .seconds(10)))
         XCTAssertTrue(
             app.staticTexts["status"].waitForLabel(

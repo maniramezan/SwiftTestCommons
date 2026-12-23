@@ -1,6 +1,7 @@
 #if XCUI_GESTURES
     import Foundation
     import TestCommons
+    import XCTest
 
     /// A drag gesture, relative to its container's origin, that scrolls one viewport step.
     struct ScrollDrag {
@@ -10,7 +11,10 @@
         }
 
         static let pressDuration: TimeInterval = 0.05
-        // Holding at the end stops momentum, so drags can move fast without flinging.
+        // In points per second. A scroll view keeps coasting after a faster release, however long the
+        // finger holds still first: iOS 27 simulators can coast from about 275, and at `.fast` can pass
+        // several short viewports. A slower drag also takes no longer, as nothing has to settle.
+        static let velocity: XCUIGestureVelocity = 200
         static let holdDuration: TimeInterval = 0.1
         // Holding lets a refresh control settle past its threshold before the release.
         static let refreshHoldDuration: TimeInterval = 0.3
@@ -24,7 +28,7 @@
         let end: CGPoint
 
         /// Plans a drag within the visible part of `container`, below any bar over its top and above
-        /// any keyboard.
+        /// any keyboard and what is attached to it.
         ///
         /// Content scrolls under a navigation bar, so a container's frame can include one. A drag
         /// that starts on the bar does not scroll the content, and in a sheet it moves the sheet.
