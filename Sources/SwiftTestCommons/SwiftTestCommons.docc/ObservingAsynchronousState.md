@@ -70,6 +70,34 @@ import SwiftTestCommons
 When the code under test takes a clock, prefer a ``ManualClock``: advance it to just before the
 deadline and check once, without waiting in real time.
 
+### Drive observations with a test clock
+
+Pass a clock to ``waitUntil(on:timeout:pollInterval:isolation:_:)`` or
+``expectStable(on:for:pollInterval:isolation:_:)`` when the condition depends on elapsed time.
+For example, check a cached value just before it expires and again at the expiry boundary.
+
+```swift
+import SwiftTestCommons
+import Testing
+
+@Test func `the cached value expires after one minute`() async throws {
+    let clock = ImmediateClock()
+    let expires = clock.now.advanced(by: .seconds(60))
+    try await expectStable(on: clock, for: .seconds(59), pollInterval: .seconds(1)) {
+        clock.now < expires
+    }
+    try await waitUntil(on: clock, timeout: .seconds(1), pollInterval: .seconds(1)) {
+        clock.now >= expires
+    }
+    #expect(clock.now == expires)
+}
+```
+
+``ImmediateClock`` skips delays and can reach the timeout before another task runs.
+For work on another task, use a real deadline or drive a ``ManualClock`` from a separate task.
+A manual timeout only expires when you advance the clock. Each advance triggers at most
+one new observation per wait, even if it spans several polling intervals.
+
 ### Observe a stream
 
 ``observeStream(_:maxCount:timeout:until:)`` collects events from any sendable

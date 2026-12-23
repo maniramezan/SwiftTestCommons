@@ -66,12 +66,53 @@ public func waitUntil(
 /// The first delay between observations; later delays double up to the poll interval.
 let initialPollDelay: Duration = .milliseconds(1)
 
-/// Polls on `clock`, so tests can drive the deadline and the backoff with manual time.
-func waitUntil<Value: Sendable, Timer: Clock<Duration>>(
+/// Waits for a condition to become true on a supplied clock.
+///
+/// Follows ``waitUntil(timeout:pollInterval:isolation:_:)`` using the supplied clock.
+/// When using ``ManualClock``, advance it from another task or the wait can remain suspended.
+///
+/// - Parameters:
+///   - clock: The clock that measures the budget and schedules observations.
+///   - timeout: The total observation budget, at least zero.
+///   - pollInterval: The positive, longest delay between observations.
+///   - isolation: The caller's actor; leave the default.
+///   - condition: Reads the state without modifying it and returns whether it is satisfied.
+/// - Throws: ``ObservationTimeout`` when the condition is still false at the deadline,
+///   cancellation, or an error thrown by `condition`.
+/// - Precondition: `timeout` is not negative and `pollInterval` is greater than zero.
+public func waitUntil<Timer: Clock<Duration>>(
     on clock: Timer,
     timeout: Duration,
-    pollInterval: Duration,
-    isolation: isolated (any Actor)?,
+    pollInterval: Duration = .milliseconds(10),
+    isolation: isolated (any Actor)? = #isolation,
+    _ condition: () async throws -> Bool
+) async throws {
+    _ = try await waitUntil(
+        on: clock, timeout: timeout, pollInterval: pollInterval, isolation: isolation,
+        operation: condition, matching: { $0 })
+}
+
+/// Waits for a matching observation on a supplied clock.
+///
+/// Follows ``waitUntil(timeout:pollInterval:isolation:operation:matching:)`` using the supplied clock.
+/// When using ``ManualClock``, advance it from another task or the wait can remain suspended.
+///
+/// - Parameters:
+///   - clock: The clock that measures the budget and schedules observations.
+///   - timeout: The total observation budget, at least zero.
+///   - pollInterval: The positive, longest delay between observations.
+///   - isolation: The caller's actor; leave the default.
+///   - operation: Reads the state without modifying it.
+///   - predicate: Returns whether an observation satisfies the condition.
+/// - Returns: The first matching observation.
+/// - Throws: ``ObservationTimeout`` with the last value, cancellation, or an operation error.
+/// - Precondition: `timeout` is not negative and `pollInterval` is greater than zero.
+@discardableResult
+public func waitUntil<Value: Sendable, Timer: Clock<Duration>>(
+    on clock: Timer,
+    timeout: Duration,
+    pollInterval: Duration = .milliseconds(10),
+    isolation: isolated (any Actor)? = #isolation,
     operation: () async throws -> Value,
     matching predicate: (Value) -> Bool
 ) async throws -> Value {
@@ -84,11 +125,12 @@ func waitUntil<Value: Sendable, Timer: Clock<Duration>>(
         let value = try await operation()
         try Task.checkCancellation()
         if predicate(value) { return value }
-        let remaining = clock.now.duration(to: deadline)
+        let now = clock.now
+        let remaining = now.duration(to: deadline)
         guard remaining > .zero else {
             throw ObservationTimeout(lastObservation: value)
         }
-        try await clock.sleep(for: min(delay, remaining))
+        try await clock.sleep(until: now.advanced(by: min(delay, remaining)), tolerance: nil)
         delay = min(delay * 2, pollInterval)
     }
 }

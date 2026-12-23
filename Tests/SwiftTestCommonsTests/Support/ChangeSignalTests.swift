@@ -3,6 +3,35 @@ import Testing
 @testable import SwiftTestCommons
 
 struct ChangeSignalTests {
+    @Test func `a zero timeout evaluates a failing predicate just once`() async {
+        let reads = TestValueBox(0)
+        await #expect(throws: ObservationTimeout(lastObservation: 1)) {
+            try await ChangeSignal().observe(
+                timeout: .zero,
+                operation: {
+                    reads.withValue { count in
+                        count += 1
+                        return count
+                    }
+                },
+                matching: { _ in false })
+        }
+        #expect(reads.get() == 1)
+    }
+
+    @Test func `cancellation during a matching read wins over success`() async {
+        let waiting = Task {
+            try await ChangeSignal().observe(
+                timeout: .zero,
+                operation: {
+                    withUnsafeCurrentTask { $0?.cancel() }
+                    return true
+                },
+                matching: { $0 })
+        }
+        await #expect(throws: CancellationError.self) { try await waiting.value }
+    }
+
     @Test func `a change made before waiting is not missed`() async throws {
         let signal = ChangeSignal()
         let observed = signal.generation
