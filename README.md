@@ -193,7 +193,7 @@ final class CheckoutUITests: XCTestCase {
 
 ## Related packages
 
-[SwiftMacroTestCommons](https://github.com/maniramezan/SwiftMacroTestCommons) is the companion
+[SwiftTestCommonsMacros](https://github.com/maniramezan/SwiftTestCommonsMacros) is the companion
 package for macro tests. Its Swift Testing macro-expansion adapter supports diagnostics and fix-its
 and preserves failure locations. It is separate because SwiftPM applies platform minimums
 package-wide: it supports macOS 13 and iOS 17, and core consumers never resolve SwiftSyntax.
