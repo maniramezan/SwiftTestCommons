@@ -3,7 +3,7 @@ import Testing
 @testable import SwiftTestCommons
 
 struct DurationTimeIntervalTests {
-    @Test func durationsConvertToSeconds() {
+    @Test func `durations convert to fractional and negative seconds`() {
         #expect(Duration.zero.timeInterval == 0)
         #expect(Duration.seconds(90).timeInterval == 90)
         #expect(Duration.milliseconds(1500).timeInterval == 1.5)

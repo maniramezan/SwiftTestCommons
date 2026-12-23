@@ -3,7 +3,7 @@ import Testing
 import SwiftTestCommons
 
 struct StubResponseTests {
-    @Test func theBodyJoinsAndReplacesChunks() {
+    @Test func `reading the body joins the chunks and setting it replaces them`() {
         var response = StubResponse(chunks: [Data("a".utf8), Data("b".utf8)])
         #expect(response.statusCode == 200)
         #expect(response.headers.isEmpty)

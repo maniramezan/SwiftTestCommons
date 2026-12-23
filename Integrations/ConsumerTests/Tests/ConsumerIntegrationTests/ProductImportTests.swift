@@ -4,7 +4,7 @@ import SwiftTestCommonsXCUI
 import Testing
 
 struct ProductImportTests {
-    @Test func allProductsCanBeUsedTogether() {
+    @Test func `all three products can be imported and used in one target`() {
         let direction: ReadingDirection = .leftToRight
         let appearance = RenderAppearance()
         let reveal: ScrollReveal = .above

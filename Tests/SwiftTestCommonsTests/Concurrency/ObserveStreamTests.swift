@@ -4,7 +4,7 @@ import Testing
 @testable import SwiftTestCommons
 
 struct ObserveStreamTests {
-    @Test func streamDeadlineReturnsPartialValues() async throws {
+    @Test func `a stream that stalls past the deadline returns the values received so far`() async throws {
         let clock = ManualClock()
         let consumedFirst = AsyncGate()
         let produced = TestValueBox(0)
@@ -30,7 +30,7 @@ struct ObserveStreamTests {
         #expect(result == StreamObservation(values: [1], end: .timedOut))
     }
 
-    @Test func observationsCompareByValuesAndEnd() {
+    @Test func `observations are equal only when their values and end reason match`() {
         let observation = StreamObservation(values: [1, 2], end: .matched)
         #expect(observation == StreamObservation(values: [1, 2], end: .matched))
         #expect(observation != StreamObservation(values: [1, 2], end: .limitReached))
@@ -39,7 +39,7 @@ struct ObserveStreamTests {
         #expect(StreamObservation<Int>.End.allCases == [.matched, .limitReached, .finished, .timedOut])
     }
 
-    @Test func anySendableSequenceCanBeObserved() async throws {
+    @Test func `a custom sendable async sequence can be observed until it finishes`() async throws {
         struct Countdown: AsyncSequence, Sendable {
             struct AsyncIterator: AsyncIteratorProtocol {
                 var remaining: Int
@@ -56,7 +56,7 @@ struct ObserveStreamTests {
         #expect(result.end == .finished)
     }
 
-    @Test func streamsDistinguishFinishLimitAndMatch() async throws {
+    @Test func `the end reason tells finishing, reaching the limit, and matching apart`() async throws {
         func stream() -> AsyncStream<Int> {
             AsyncStream {
                 $0.yield(1); $0.yield(2); $0.finish()
@@ -72,14 +72,14 @@ struct ObserveStreamTests {
         #expect(matched.end == .matched)
     }
 
-    @Test func throwingStreamPropagatesError() async {
+    @Test func `an error thrown by the stream propagates to the caller`() async {
         let stream = AsyncThrowingStream<Int, any Error> { $0.finish(throwing: TestError()) }
         await #expect(throws: TestError()) {
             try await observeStream(stream, maxCount: 1, timeout: .seconds(2))
         }
     }
 
-    @Test func throwingStreamCollectsUntilItsLimit() async throws {
+    @Test func `a throwing stream is collected up to the maximum count`() async throws {
         let stream = AsyncThrowingStream<Int, any Error> {
             $0.yield(1); $0.yield(2); $0.finish()
         }
@@ -88,7 +88,7 @@ struct ObserveStreamTests {
         #expect(result.end == .limitReached)
     }
 
-    @Test func timeoutFinishesTheSourceButLimitsDoNot() async throws {
+    @Test func `timing out finishes the source stream but reaching the limit does not`() async throws {
         let (stream, continuation) = AsyncStream<Int>.makeStream()
         defer { continuation.finish() }
         continuation.yield(1)
@@ -102,7 +102,7 @@ struct ObserveStreamTests {
         #expect(afterTimeout.end == .finished)
     }
 
-    @Test func zeroBudgetsConsumeNothing() async throws {
+    @Test func `a zero count or zero timeout consumes no values`() async throws {
         let (stream, continuation) = AsyncStream<Int>.makeStream()
         defer { continuation.finish() }
         continuation.yield(1)
@@ -113,7 +113,7 @@ struct ObserveStreamTests {
         #expect(try await observeStream(stream, maxCount: 1, timeout: .seconds(2)).values == [1])
     }
 
-    @Test func cancelledStreamObservationFinishes() async {
+    @Test func `cancelling an observation of a silent stream throws a cancellation error`() async {
         let (stream, continuation) = AsyncStream<Int>.makeStream()
         defer { continuation.finish() }
         let task = Task { try await observeStream(stream, maxCount: 1, timeout: .seconds(60)) }

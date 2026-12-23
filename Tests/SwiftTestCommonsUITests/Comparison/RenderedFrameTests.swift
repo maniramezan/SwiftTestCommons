@@ -12,14 +12,14 @@
             private let redBlue = RenderedFrame(
                 pixelData: Data([255, 0, 0, 255, 0, 0, 255, 255]), pixelWidth: 2, pixelHeight: 1)
 
-            @Test func pixelsKeepTheirSizeAndBytes() {
+            @Test func `a frame keeps the size and bytes it was created with`() {
                 #expect(redBlue.pixelWidth == 2)
                 #expect(redBlue.pixelHeight == 1)
                 #expect(redBlue.pixelSize == CGSize(width: 2, height: 1))
                 #expect(redBlue.pixelData == Data([255, 0, 0, 255, 0, 0, 255, 255]))
             }
 
-            @Test func framesAreEqualOnlyWhenSizeAndPixelsMatch() {
+            @Test func `frames are equal only when their size and pixels match`() {
                 let bytes = Data(repeating: 255, count: 16)
                 let wide = RenderedFrame(pixelData: bytes, pixelWidth: 4, pixelHeight: 1)
                 let tall = RenderedFrame(pixelData: bytes, pixelWidth: 1, pixelHeight: 4)
@@ -29,13 +29,13 @@
                     wide != RenderedFrame(pixelData: Data(repeating: 254, count: 16), pixelWidth: 4, pixelHeight: 1))
             }
 
-            @Test func opaquePixelsSurviveAPNGRoundTrip() throws {
+            @Test func `opaque pixels survive a PNG round trip`() throws {
                 let png = try redBlue.pngData()
                 #expect(pngPixelSize(png) == CGSize(width: 2, height: 1))
                 #expect(try RenderedFrame(imageData: png) == redBlue)
             }
 
-            @Test func rowsRunFromTheTopLeftCorner() throws {
+            @Test func `pixel rows run from the top left corner downward`() throws {
                 let stack = VStack(spacing: 0) {
                     Color(red: 1, green: 0, blue: 0)
                     Color(red: 0, green: 0, blue: 1)
@@ -45,16 +45,16 @@
                 #expect(Array(frame.pixelData.suffix(4)) == [0, 0, 255, 255])
             }
 
-            @Test func undecodableBytesThrow() {
+            @Test func `creating a frame from undecodable bytes throws`() {
                 #expect(throws: RenderingError.decodingFailed) { try RenderedFrame(imageData: Data([1, 2, 3])) }
                 #expect(throws: RenderingError.decodingFailed) { try RenderedFrame(imageData: Data()) }
             }
 
-            @Test func unknownImageTypesCannotBeEncoded() {
+            @Test func `encoding as an unknown image type throws`() {
                 #expect(throws: RenderingError.encodingFailed) { try redBlue.encoded(as: "invalid.image.type") }
             }
 
-            @Test func fillingReusesStorageOfTheSameSizeAndClearsIt() {
+            @Test func `filling clears the storage, resizes it when needed, and reports a failed draw`() {
                 var storage: RenderedFrame? = redBlue
                 #expect(RenderedFrame.fill(&storage, pixelWidth: 2, pixelHeight: 1) { $0.allSatisfy { $0 == 0 } })
                 #expect(storage?.pixelData == Data(count: 8))

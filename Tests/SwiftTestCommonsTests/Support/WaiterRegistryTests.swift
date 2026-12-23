@@ -30,14 +30,14 @@ struct WaiterRegistryTests {
         }
     }
 
-    @Test func aSatisfiedConditionDoesNotSuspend() async throws {
+    @Test func `a condition that already holds returns without suspending`() async throws {
         let owner = Owner()
         try await owner.wait(tag: 1, isSatisfied: true)
         #expect(owner.count == 0)
         #expect(owner.admissions.withLock { $0 } == [.satisfied])
     }
 
-    @Test func anAlreadyCancelledCallerIsNotRegistered() async {
+    @Test func `a cancelled caller throws without registering, even when the condition holds`() async {
         let owner = Owner()
         let task = Task {
             withUnsafeCurrentTask { $0?.cancel() }
@@ -49,7 +49,7 @@ struct WaiterRegistryTests {
         #expect(owner.admissions.withLock { $0 } == [.cancelled])
     }
 
-    @Test func suspendedCallersResumeByTag() async throws {
+    @Test func `only callers whose tag matches are resumed`() async throws {
         let owner = Owner()
         let odd = Task { try await owner.wait(tag: 1) }
         let even = Task { try await owner.wait(tag: 2) }
@@ -64,7 +64,7 @@ struct WaiterRegistryTests {
         #expect(owner.admissions.withLock { $0 } == [.suspended, .suspended])
     }
 
-    @Test func callersLeaveInRegistrationOrder() async throws {
+    @Test func `callers are removed in registration order, also after one is cancelled`() async throws {
         let owner = Owner()
         var tasks: [Task<Void, any Error>] = []
         for tag in [5, 3, 8, 1, 9, 2, 7] {
@@ -80,7 +80,7 @@ struct WaiterRegistryTests {
         for task in tasks { try await task.value }
     }
 
-    @Test func cancellationRemovesOnlyTheCancelledCaller() async throws {
+    @Test func `cancelling one caller leaves the others registered`() async throws {
         let owner = Owner()
         let cancelled = Task { try await owner.wait(tag: 1) }
         let kept = Task { try await owner.wait(tag: 2) }

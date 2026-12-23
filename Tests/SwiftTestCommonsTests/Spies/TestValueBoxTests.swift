@@ -3,8 +3,7 @@ import Testing
 import SwiftTestCommons
 
 struct TestValueBoxTests {
-    @Test
-    func boxCanReadReplaceAndModify() {
+    @Test func `a value can be read, replaced, and modified in place`() {
         let box = TestValueBox(["first"])
         #expect(box.get() == ["first"])
         box.set([])
@@ -16,8 +15,7 @@ struct TestValueBoxTests {
         #expect(box.get() == ["second"])
     }
 
-    @Test
-    func throwingMutationReleasesLock() {
+    @Test func `a throwing mutation keeps its changes and leaves the box usable`() {
         let box = TestValueBox(0)
         #expect(throws: TestError()) {
             try box.withValue { value in
@@ -31,8 +29,7 @@ struct TestValueBoxTests {
         #expect(box.get() == 2)
     }
 
-    @Test
-    func concurrentReadModifyWriteDoesNotLoseUpdates() async {
+    @Test func `concurrent modifications lose no updates`() async {
         let box = TestValueBox(0)
         await withTaskGroup(of: Void.self) { group in
             for _ in 0..<100 {
@@ -46,7 +43,7 @@ struct TestValueBoxTests {
         #expect(box.get() == 10_000)
     }
 
-    @Test func waitsWakeWhenTheValueChanges() async throws {
+    @Test func `waiting returns when the value matches and otherwise times out with the last value`() async throws {
         let box = TestValueBox(0)
         let waiting = Task { try await box.waitForValue(timeout: .seconds(30)) { $0 >= 2 } }
         box.set(1)

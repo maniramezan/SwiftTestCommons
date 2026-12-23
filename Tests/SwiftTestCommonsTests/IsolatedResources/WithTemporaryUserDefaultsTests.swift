@@ -8,7 +8,7 @@ struct WithTemporaryUserDefaultsTests {
         UserDefaults(suiteName: suiteName)?.object(forKey: "setting")
     }
 
-    @Test func aSynchronousBodyGetsSeededPreferencesThatAreCleared() throws {
+    @Test func `a synchronous body gets seeded preferences that are cleared afterward`() throws {
         let name = try withTemporaryUserDefaults(values: ["setting": "seed"]) { preferences in
             #expect(preferences.defaults.string(forKey: "setting") == "seed")
             return preferences.suiteName
@@ -16,7 +16,7 @@ struct WithTemporaryUserDefaultsTests {
         #expect(storedValue(in: name) == nil)
     }
 
-    @Test func anAsynchronousBodyKeepsItsIsolationAndClearsOnThrow() async {
+    @Test func `an asynchronous body keeps its isolation, and its preferences are cleared when it throws`() async {
         var name = ""
         await #expect(throws: TestError("body")) {
             try await withTemporaryUserDefaults(values: ["setting": 1]) { preferences in

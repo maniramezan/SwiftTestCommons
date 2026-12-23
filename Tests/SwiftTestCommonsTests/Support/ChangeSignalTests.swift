@@ -3,7 +3,7 @@ import Testing
 @testable import SwiftTestCommons
 
 struct ChangeSignalTests {
-    @Test func aChangeBeforeWaitingIsNotMissed() async throws {
+    @Test func `a change made before waiting is not missed`() async throws {
         let signal = ChangeSignal()
         let observed = signal.generation
         signal.notify()
@@ -11,7 +11,7 @@ struct ChangeSignalTests {
         #expect(signal.waiterCount == 0)
     }
 
-    @Test func waitersWakeOnTheNextChange() async throws {
+    @Test func `a waiter wakes on the next change`() async throws {
         let signal = ChangeSignal()
         let observed = signal.generation
         let waiting = Task { try await signal.wait(since: observed, timeout: .seconds(5)) }
@@ -20,14 +20,14 @@ struct ChangeSignalTests {
         #expect(try await waiting.value)
     }
 
-    @Test func timeoutsReportNoChange() async throws {
+    @Test func `a wait without a change returns false at the timeout`() async throws {
         let signal = ChangeSignal()
         #expect(try await signal.wait(since: signal.generation, timeout: .zero) == false)
         #expect(try await signal.wait(since: signal.generation, timeout: .milliseconds(10)) == false)
         #expect(signal.waiterCount == 0)
     }
 
-    @Test func cancellationRemovesTheWaiter() async throws {
+    @Test func `cancelling a waiting task throws and removes its waiter`() async throws {
         let signal = ChangeSignal()
         let waiting = Task { try await signal.wait(since: signal.generation, timeout: .seconds(30)) }
         try await waitUntil(timeout: .seconds(30)) { signal.waiterCount == 1 }
@@ -36,7 +36,7 @@ struct ChangeSignalTests {
         #expect(signal.waiterCount == 0)
     }
 
-    @Test func observationMakesAFinalReadAtTheDeadline() async throws {
+    @Test func `observing returns the matching value after a change and times out without one`() async throws {
         let signal = ChangeSignal()
         let value = TestValueBox(0)
         await #expect(throws: ObservationTimeout<Int>.self) {
@@ -52,7 +52,7 @@ struct ChangeSignalTests {
         #expect(try await waiting.value == 2)
     }
 
-    @Test func aChangeWithoutNotificationIsCaughtByTheFinalRead() async throws {
+    @Test func `a change without a notification is caught by the final read at the deadline`() async throws {
         let signal = ChangeSignal()
         let reads = TestValueBox(0)
         let value = try await signal.observe(
@@ -67,7 +67,7 @@ struct ChangeSignalTests {
         #expect(value == 2)
     }
 
-    @Test func alreadyCancelledWaitsThrowWithoutRegistering() async {
+    @Test func `a wait in a cancelled task throws without registering a waiter`() async {
         let signal = ChangeSignal()
         let waiting = Task {
             withUnsafeCurrentTask { $0?.cancel() }

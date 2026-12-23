@@ -13,7 +13,7 @@ struct WithStubbedURLSessionTests {
         var body = ""
     }
 
-    @Test func theBodyRunsInTheCallersIsolation() async throws {
+    @Test func `the body runs in the caller's isolation and can return a non-sendable value`() async throws {
         let url = try #require(URL(string: "https://example.test/items"))
         let model = Model()
         let returned = try await withStubbedURLSession(outcomes: [.text("done")]) { stub in
@@ -25,7 +25,7 @@ struct WithStubbedURLSessionTests {
         #expect(model.body == "done")
     }
 
-    @Test func theStubEndsWhenTheBodyThrows() async throws {
+    @Test func `a throwing body ends the stub and cancels its requests`() async throws {
         let url = try #require(URL(string: "https://example.test/items"))
         let gate = AsyncGate()
         let loads = TestValueBox<Task<Data, any Error>?>(nil)
@@ -45,7 +45,7 @@ struct WithStubbedURLSessionTests {
         #expect(error?.code == .cancelled)
     }
 
-    @Test func routesAreAvailableInTheScopedForm() async throws {
+    @Test func `the scoped form answers from routes`() async throws {
         let url = try #require(URL(string: "https://example.test/items"))
         let status = try await withStubbedURLSession(routes: [StubRoute("/items", .empty())]) { stub in
             (try await stub.session.data(from: url).1 as? HTTPURLResponse)?.statusCode

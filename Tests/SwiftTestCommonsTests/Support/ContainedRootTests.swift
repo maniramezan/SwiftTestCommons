@@ -21,13 +21,13 @@ struct ContainedRootTests {
     }
 
     @Test(arguments: ["", "/etc/hosts", ".", "..", "../sibling", "nested/../../escape", "../root/file", "nested/.."])
-    func pathsOutsideTheRootAreRejected(name: String) throws {
+    func `empty, absolute, and escaping paths, and paths to the root itself, are rejected`(name: String) throws {
         try withRoot { root, _ in
             #expect(ContainedRoot(root).url(named: name) == nil)
         }
     }
 
-    @Test func nestedRelativePathsResolveBeneathTheRoot() throws {
+    @Test func `a nested path with redundant components resolves beneath the root`() throws {
         try withRoot { root, _ in
             let file = try #require(ContainedRoot(root).url(named: "nested/./other/..//fixture.json"))
             #expect(file.path == root.appendingPathComponent("nested/fixture.json").path)
@@ -35,7 +35,7 @@ struct ContainedRootTests {
     }
 
     @Test(arguments: ["file", "file/new.txt", "directory", "directory/new.txt", "directory/deep/new.txt"])
-    func absoluteLinksCannotLeaveTheRoot(name: String) throws {
+    func `paths through absolute links to existing items outside the root are rejected`(name: String) throws {
         try withRoot { root, outside in
             let file = outside.appendingPathComponent("secret.txt")
             try Data("secret".utf8).write(to: file)
@@ -46,7 +46,7 @@ struct ContainedRootTests {
     }
 
     @Test(arguments: ["missing", "missing/new.txt", "relative", "relative/new.txt", "chained", "chained/new.txt"])
-    func danglingLinksCannotLeaveTheRoot(name: String) throws {
+    func `paths through dangling links out of the root are rejected`(name: String) throws {
         try withRoot { root, outside in
             try link("missing", in: root, to: outside.appendingPathComponent("missing").path)
             try link("relative", in: root, to: "../outside/missing")
@@ -55,7 +55,7 @@ struct ContainedRootTests {
         }
     }
 
-    @Test func aPathCannotLeaveTheRootAndComeBack() throws {
+    @Test func `a path that leaves the root through a link and comes back is rejected`() throws {
         try withRoot { root, outside in
             try link("out", in: root, to: outside.path)
             try link("back", in: outside, to: root.path)
@@ -63,7 +63,7 @@ struct ContainedRootTests {
         }
     }
 
-    @Test func linksWithinTheRootAreFollowed() throws {
+    @Test func `links that stay within the root are followed, including dangling ones`() throws {
         try withRoot { root, _ in
             try FileManager.default.createDirectory(
                 at: root.appendingPathComponent("a/b"), withIntermediateDirectories: true)
@@ -80,7 +80,7 @@ struct ContainedRootTests {
         }
     }
 
-    @Test func cyclesOfLinksAreRejected() throws {
+    @Test func `link cycles are rejected in the path and in the root`() throws {
         try withRoot { root, _ in
             try link("first", in: root, to: "second")
             try link("second", in: root, to: "first")
@@ -89,7 +89,7 @@ struct ContainedRootTests {
         }
     }
 
-    @Test func aRootThatBecomesALinkLaterStillResolves() throws {
+    @Test func `a root that becomes a symlink later resolves to its destination`() throws {
         try withTemporaryDirectory { directory in
             let target = try directory.write("value", named: "target/fixture.txt").deletingLastPathComponent()
             let link = directory.url.appendingPathComponent("link")

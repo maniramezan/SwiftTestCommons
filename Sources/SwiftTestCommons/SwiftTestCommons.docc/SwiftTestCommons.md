@@ -50,6 +50,10 @@ A wait ends as soon as its condition holds, so a generous timeout costs nothing 
 - <doc:IsolatingTemporaryStorage>
 - <doc:FindingSnapshotReferences>
 
+### Upgrading
+
+- <doc:MigratingBetweenReleases>
+
 ### Frame geometry
 
 - ``ReadingDirection``

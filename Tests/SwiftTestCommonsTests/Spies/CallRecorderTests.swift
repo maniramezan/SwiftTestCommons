@@ -2,7 +2,7 @@ import Testing
 import SwiftTestCommons
 
 struct CallRecorderTests {
-    @Test func recorderPreservesOrderAndSnapshots() {
+    @Test func `calls keep their order, and an earlier copy does not change`() {
         let recorder = CallRecorder<String>()
         #expect(recorder.calls.isEmpty)
         #expect(recorder.lastCall == nil)
@@ -15,14 +15,14 @@ struct CallRecorderTests {
         #expect(recorder.lastCall == "second")
     }
 
-    @Test func synchronousCallbacksRecordInCallOrder() {
+    @Test func `a synchronous callback records its calls in order`() {
         let recorder = CallRecorder<Int>()
         let callback: @Sendable (Int) -> Void = { recorder.record($0) }
         for value in 0..<100 { callback(value) }
         #expect(recorder.calls == Array(0..<100))
     }
 
-    @Test func recorderRetainsEveryConcurrentCall() async {
+    @Test func `concurrent calls are all recorded`() async {
         let recorder = CallRecorder<Int>()
         await withTaskGroup(of: Void.self) { group in
             for value in 0..<100 {
@@ -32,7 +32,7 @@ struct CallRecorderTests {
         #expect(recorder.calls.sorted() == Array(0..<100))
     }
 
-    @Test func waitsReturnOnceEnoughCallsArrive() async throws {
+    @Test func `waiting returns once enough calls arrive and otherwise times out with the calls so far`() async throws {
         let recorder = CallRecorder<Int>()
         let waiting = Task { try await recorder.waitForCalls(2, timeout: .seconds(30)) }
         recorder.record(1)
@@ -43,7 +43,7 @@ struct CallRecorderTests {
         }
     }
 
-    @Test func pendingWaitsObserveTheHistoryAfterAReset() async throws {
+    @Test func `a pending wait counts only the calls recorded after a reset`() async throws {
         let recorder = CallRecorder<String>()
         recorder.record("before")
         let waiting = Task { try await recorder.waitForCalls(2, timeout: .seconds(30)) }

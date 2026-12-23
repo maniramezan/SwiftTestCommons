@@ -4,11 +4,11 @@ import SwiftTestCommons
 
 struct TemporaryDirectoryTests {
     @Test(arguments: ["", "a/b", ".", ".."])
-    func unusablePrefixesAreRejected(prefix: String) {
+    func `empty prefixes, dot names, and prefixes with a slash are rejected`(prefix: String) {
         #expect(throws: CocoaError.self) { try TemporaryDirectory(prefix: prefix) }
     }
 
-    @Test func directoriesAreIndependentAndCleanupIsRepeatable() throws {
+    @Test func `removing a directory deletes only its own contents and can be repeated`() throws {
         try withTemporaryDirectory { other in
             let directory = try TemporaryDirectory()
             #expect(directory.url != other.url)
@@ -21,7 +21,7 @@ struct TemporaryDirectoryTests {
         }
     }
 
-    @Test func writesCreateParentsReplaceFilesAndStayInside() throws {
+    @Test func `writes create parent folders, replace files, and reject names outside the directory`() throws {
         try withTemporaryDirectory { directory in
             let file = try directory.write(Data("a longer payload".utf8), named: "nested/sample.txt")
             #expect(file.lastPathComponent == "sample.txt")
@@ -35,7 +35,7 @@ struct TemporaryDirectoryTests {
     }
 
     @Test(arguments: ["link/new.txt", "link/nested/new.txt", "dangling", "file"])
-    func writesCannotFollowLinksOutOfTheDirectory(name: String) throws {
+    func `writes through links out of the directory throw and change nothing outside`(name: String) throws {
         try withTemporaryDirectory { outside in
             let existing = try outside.write("original", named: "existing.txt")
             try withTemporaryDirectory { directory in
@@ -53,7 +53,7 @@ struct TemporaryDirectoryTests {
         }
     }
 
-    @Test func writesFollowTheDirectorysCurrentDestination() throws {
+    @Test func `writes follow the directory after it is replaced by a symlink`() throws {
         try withTemporaryDirectory { other in
             let directory = try TemporaryDirectory()
             defer { try? directory.remove() }

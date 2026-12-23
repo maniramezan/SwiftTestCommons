@@ -7,6 +7,9 @@
   Anything that imports a testing framework belongs in a separate product.
 - Helpers are generic: no app, calendar, or design-system identifiers. Pass app-specific details in as parameters.
 - Swift Testing (`@Test`) for this package's own tests. Comments go on their own line above the code.
+- Name Swift Testing tests with raw identifiers that describe the behavior and its condition, such as
+  ``@Test func `lookups follow the root after its symlink is retargeted`()``. XCTest methods keep camelCase names
+  with the `test` prefix.
 - One type per file, named after the type; nested types stay with their parent. Tests mirror this:
   one `<Type>Tests.swift` per type under test. Free functions live in a file named for the feature.
 - `swift build`, `swift test --enable-code-coverage`, `python3 Scripts/check-coverage.py --diff-base origin/main`,

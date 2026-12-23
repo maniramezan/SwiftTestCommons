@@ -24,14 +24,18 @@ struct RedirectPolicyTests {
         (303, "GET", "GET"), (303, "POST", "GET"), (303, "PUT", "GET"), (303, "HEAD", "GET"),
         (307, "POST", "POST"), (307, "HEAD", "HEAD"), (308, "POST", "POST"), (308, "PUT", "PUT"),
     ])
-    func redirectsUseTheMethodURLSessionUses(statusCode: Int, method: String, expected: String) throws {
+    func `a redirect uses the method that URLSession would use for its status code`(
+        statusCode: Int, method: String, expected: String
+    ) throws {
         var request = URLRequest(url: url)
         request.httpMethod = method
         #expect(try redirected(request, to: "/moved", statusCode: statusCode).httpMethod == expected)
     }
 
     @Test(arguments: [(302, false), (303, false), (307, true), (308, true)])
-    func onlyRewrittenRequestsLoseTheirBody(statusCode: Int, keepsBody: Bool) throws {
+    func `a redirect drops the body and its headers only when the method changes to GET`(
+        statusCode: Int, keepsBody: Bool
+    ) throws {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.httpBody = Data("payload".utf8)
@@ -50,7 +54,9 @@ struct RedirectPolicyTests {
         ("https://example.test:444/path", false), ("http://example.test/path", false),
         ("https://api.example.test/path", false),
     ])
-    func credentialsAndCookiesDoNotReachAnotherOrigin(location: String, sameOrigin: Bool) throws {
+    func `redirects always drop credentials, and drop cookies and Origin when the origin changes`(
+        location: String, sameOrigin: Bool
+    ) throws {
         var request = URLRequest(url: url)
         for field in ["Authorization", "Proxy-Authorization", "Origin", "Cookie", "Host", "Accept"] {
             request.setValue("example", forHTTPHeaderField: field)
@@ -70,18 +76,20 @@ struct RedirectPolicyTests {
         ("../up?q=1", "https://example.test/up?q=1#part"), ("//other.test/x", "https://other.test/x#part"),
         ("/moved#own", "https://example.test/moved#own"), ("http://other.test/", "http://other.test/#part"),
     ])
-    func locationsResolveAgainstTheRequestAndInheritItsFragment(location: String, expected: String) throws {
+    func `a location resolves against the request and inherits its fragment unless it has one`(
+        location: String, expected: String
+    ) throws {
         let request = URLRequest(url: try #require(URL(string: "https://example.test/a/b#part")))
         #expect(try redirected(request, to: location).url?.absoluteString == expected)
     }
 
-    @Test func locationsWithTheirOwnBaseKeepIt() throws {
+    @Test func `a location with its own base URL resolves against that base`() throws {
         let location = try #require(URL(string: "moved", relativeTo: URL(string: "https://other.test/a/")))
         let next = RedirectPolicy.redirected(URLRequest(url: url), to: location, statusCode: 302)
         #expect(next.url?.absoluteString == "https://other.test/a/moved")
     }
 
-    @Test func onlyRedirectStatusCodesAreFollowed() {
+    @Test func `only status codes 301, 302, 303, 307, and 308 are followed`() {
         #expect((300...399).filter(RedirectPolicy.isFollowed) == [301, 302, 303, 307, 308])
     }
 }

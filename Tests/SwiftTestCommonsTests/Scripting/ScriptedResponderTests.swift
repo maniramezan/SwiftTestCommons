@@ -2,7 +2,7 @@ import Testing
 import SwiftTestCommons
 
 struct ScriptedResponderTests {
-    @Test func answersRequestsInOrderAndRecordsThem() async throws {
+    @Test func `requests are answered in order and recorded, even after the script runs out`() async throws {
         let responder = ScriptedResponder<String, Int>([.success(1), .failure(TestError())])
         #expect(responder.lastRequest == nil)
         #expect(try await responder.respond(to: "a") == 1)
@@ -15,7 +15,7 @@ struct ScriptedResponderTests {
         #expect(responder.lastRequest == "c")
     }
 
-    @Test func theExhaustionPolicyAnswersAfterTheScript() async throws {
+    @Test func `the exhaustion policy answers requests after the script ends`() async throws {
         let returning = ScriptedResponder<Int, String>([], exhaustion: .returning("default"))
         #expect(try await returning.respond(to: 1) == "default")
         #expect(try await returning.respond(to: 2) == "default")
@@ -28,7 +28,7 @@ struct ScriptedResponderTests {
         #expect(try await repeating.respond(to: 2) == "again")
     }
 
-    @Test func aHeldRequestKeepsItsOwnOutcome() async throws {
+    @Test func `a held request keeps its own outcome while later requests are answered`() async throws {
         let responder = ScriptedResponder<String, Int>(responses: [0, 1])
         let gate = responder.hold(requestAt: 0)
         #expect(responder.hold(requestAt: 0) === gate)
@@ -40,7 +40,7 @@ struct ScriptedResponderTests {
         #expect(responder.requests == ["first", "second"])
     }
 
-    @Test func outcomesCanBeAppendedWhileARequestIsHeld() async throws {
+    @Test func `an outcome appended while a request is held answers that request`() async throws {
         let responder = ScriptedResponder<String, Int>([])
         let gate = responder.hold(requestAt: 0)
         let held = Task { try await responder.respond(to: "held") }
@@ -52,7 +52,7 @@ struct ScriptedResponderTests {
         await #expect(throws: TestError("appended")) { try await responder.respond(to: "next") }
     }
 
-    @Test func resettingRestartsNumberingAndContinuesTheScript() async throws {
+    @Test func `a reset clears requests and holds but continues the script`() async throws {
         let responder = ScriptedResponder<String, Int>(responses: [1, 2])
         let gate = responder.hold(requestAt: 0)
         let held = Task { try await responder.respond(to: "before") }
@@ -67,7 +67,7 @@ struct ScriptedResponderTests {
         #expect(try await held.value == 1)
     }
 
-    @Test func cancellingAHeldRequestThrows() async throws {
+    @Test func `cancelling a held request throws a cancellation error`() async throws {
         let responder = ScriptedResponder<Int, Int>(responses: [0])
         let gate = responder.hold(requestAt: 0)
         let request = Task { try await responder.respond(to: 7) }
@@ -76,7 +76,7 @@ struct ScriptedResponderTests {
         await #expect(throws: CancellationError.self) { try await request.value }
     }
 
-    @Test func aStructuredHeldRequestIsCancelledWhenObservationThrows() async throws {
+    @Test func `a held request in a child task is cancelled when its parent scope throws`() async throws {
         let responder = ScriptedResponder<Int, Int>(responses: [0])
         let gate = responder.hold(requestAt: 0)
         func observe() async throws {
@@ -89,7 +89,7 @@ struct ScriptedResponderTests {
         #expect(gate.waiterCount == 0)
     }
 
-    @Test func waitingForMissingRequestsTimesOut() async {
+    @Test func `waiting for requests that never arrive times out`() async {
         let responder = ScriptedResponder<Int, Int>([])
         await #expect(throws: ObservationTimeout<[Int]>.self) {
             try await responder.waitForRequests(1, timeout: .milliseconds(10))

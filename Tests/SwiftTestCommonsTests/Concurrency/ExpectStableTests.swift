@@ -4,7 +4,7 @@ import Testing
 @testable import SwiftTestCommons
 
 struct ExpectStableTests {
-    @Test func stateThatKeepsMatchingIsObservedUntilTheDurationEnds() async throws {
+    @Test func `state that keeps matching is observed until the duration ends`() async throws {
         let clock = ImmediateClock()
         let offsets = TestValueBox<[Duration]>([])
         let last = try await expectStable(
@@ -20,7 +20,7 @@ struct ExpectStableTests {
         #expect(last == 4)
     }
 
-    @Test func theFirstMismatchThrowsWithTheElapsedTime() async {
+    @Test func `the first mismatch throws with its observation and the elapsed time`() async {
         let clock = ImmediateClock()
         let reads = TestValueBox(0)
         let violation = await #expect(throws: StabilityViolation<Int>.self) {
@@ -37,7 +37,7 @@ struct ExpectStableTests {
         #expect(reads.get() == 3)
     }
 
-    @Test func aZeroDurationMakesOneObservation() async throws {
+    @Test func `a zero duration makes exactly one observation`() async throws {
         #expect(try await expectStable(for: .zero, operation: { "idle" }, matching: { $0 == "idle" }) == "idle")
         try await expectStable(for: .zero) { true }
         await #expect(throws: StabilityViolation(observation: false, elapsed: .zero)) {
@@ -55,7 +55,7 @@ struct ExpectStableTests {
     }
 
     @MainActor
-    @Test func closuresRunInTheCallersIsolationInRealTime() async throws {
+    @Test func `closures can read main actor state from a main actor caller`() async throws {
         let model = Model()
         let saves = try await expectStable(for: .milliseconds(20), pollInterval: .milliseconds(5)) {
             model.saves
@@ -69,13 +69,13 @@ struct ExpectStableTests {
         }
     }
 
-    @Test func operationErrorsPropagateUnchanged() async {
+    @Test func `an error thrown by the condition propagates unchanged`() async {
         await #expect(throws: TestError("read")) {
             try await expectStable(for: .seconds(60)) { throw TestError("read") }
         }
     }
 
-    @Test func cancellationEndsAPendingCheck() async throws {
+    @Test func `cancelling the task ends a check that is waiting to poll again`() async throws {
         let clock = ManualClock()
         let checking = Task {
             try await expectStable(
@@ -87,7 +87,7 @@ struct ExpectStableTests {
         await #expect(throws: CancellationError.self) { try await checking.value }
     }
 
-    @Test func cancellationDuringTheOperationWinsOverAMatch() async {
+    @Test func `cancellation during the operation throws even when the value matches`() async {
         let checking = Task {
             try await expectStable(for: .zero) {
                 withUnsafeCurrentTask { $0?.cancel() }

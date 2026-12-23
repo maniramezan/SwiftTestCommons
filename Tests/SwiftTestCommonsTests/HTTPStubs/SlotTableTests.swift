@@ -14,7 +14,7 @@ struct SlotTableTests {
         url = try #require(URL(string: "https://example.test/items?page=1"))
     }
 
-    @Test func tablesAreBoundedReuseSlotsAndIgnoreStaleReleases() async throws {
+    @Test func `a full table refuses owners, reuses released slots, and ignores stale releases`() async throws {
         var table = SlotTable(capacity: 2)
         let first = UUID()
         let second = UUID()
@@ -37,7 +37,7 @@ struct SlotTableTests {
         #expect(StubbedURLSession.PoolExhausted() == StubbedURLSession.PoolExhausted())
     }
 
-    @Test func theLongestFreeSlotIsReusedFirst() {
+    @Test func `the slot that has been free the longest is reused first`() {
         var table = SlotTable(capacity: 3)
         let owner = UUID()
         #expect(table.acquire(owner: owner) { _ in .empty() } == 0)

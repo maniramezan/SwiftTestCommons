@@ -48,32 +48,32 @@
                     now: { script.now }, pause: { script.pause(until: $0) }, capture: script.capture)
             }
 
-            @Test func identicalFramesSucceedAfterTheRequiredCount() throws {
+            @Test func `identical frames succeed after the required count`() throws {
                 let script = Script(.success(1))
                 #expect(try observe(script) == Script.frame(1))
                 #expect(script.samples == 3)
                 #expect(script.pauses == [.milliseconds(10), .milliseconds(10)])
             }
 
-            @Test func theMinimumFrameCountDelaysSuccess() throws {
+            @Test func `a larger minimum frame count delays success`() throws {
                 let script = Script(.success(1))
                 _ = try observe(script, minFrames: 6, requiredStableFrames: 2)
                 #expect(script.samples == 6)
             }
 
-            @Test func aChangedFrameRestartsTheCount() throws {
+            @Test func `a changed frame restarts the stable count`() throws {
                 let script = Script(.success(1), .success(1), .success(2))
                 #expect(try observe(script) == Script.frame(2))
                 #expect(script.samples == 5)
             }
 
-            @Test func aFailedCaptureRestartsTheCount() throws {
+            @Test func `a failed capture restarts the stable count`() throws {
                 let script = Script(.success(1), .success(1), .failure(.notDrawn), .success(1))
                 #expect(try observe(script) == Script.frame(1))
                 #expect(script.samples == 6)
             }
 
-            @Test func zeroTimeoutSamplesOnceWithoutPausing() throws {
+            @Test func `a zero timeout takes one sample without pausing`() throws {
                 let stable = Script(.success(1))
                 #expect(try observe(stable, timeout: .zero, requiredStableFrames: 1) == Script.frame(1))
                 #expect(stable.samples == 1)
@@ -83,7 +83,7 @@
                 #expect(undecided.pauses.isEmpty)
             }
 
-            @Test func theLastSampleLandsOnTheDeadline() {
+            @Test func `the last pause is shortened so the final sample lands on the deadline`() {
                 let script = Script(.success(1))
                 #expect(throws: RenderingError.unstable) {
                     try observe(script, timeout: .milliseconds(25), requiredStableFrames: 9)
@@ -92,20 +92,20 @@
                 #expect(script.samples == 4)
             }
 
-            @Test func theLastFailureIsReportedAtTheDeadline() {
+            @Test func `the deadline reports a failed last capture, or unstable when it succeeded`() {
                 let failing = Script(.success(1), .failure(.notDrawn))
                 #expect(throws: RenderingError.notDrawn) { try observe(failing, timeout: .milliseconds(20)) }
                 let recovered = Script(.failure(.notDrawn), .failure(.notDrawn), .success(1))
                 #expect(throws: RenderingError.unstable) { try observe(recovered, timeout: .milliseconds(20)) }
             }
 
-            @Test func aClosedHostEndsTheWaitAtOnce() {
+            @Test func `a closed host ends the wait at once`() {
                 let script = Script(.success(1), .failure(.closed))
                 #expect(throws: RenderingError.closed) { try observe(script) }
                 #expect(script.samples == 2)
             }
 
-            @Test func theSuspendingFormFollowsTheSameSchedule() async throws {
+            @Test func `the suspending wait counts samples and pauses like the synchronous one`() async throws {
                 let script = Script(.success(1), .success(2))
                 let timing = StableFrameTiming(
                     timeout: .seconds(1), minFrames: 1, requiredStableFrames: 3, pollInterval: .milliseconds(10))
@@ -118,7 +118,7 @@
                 #expect(script.pauses.count == 3)
             }
 
-            @Test func cancellationEndsTheSuspendingForm() async {
+            @Test func `cancelling the task ends the suspending wait`() async {
                 let script = Script(.success(1))
                 let task = Task {
                     try await observeStableFrame(
@@ -131,7 +131,7 @@
                 await #expect(throws: CancellationError.self) { try await task.value }
             }
 
-            @Test func pumpingLastsUntilTheInstantWhileTheRunLoopIsBusy() {
+            @Test func `pumping a busy run loop lasts until the requested instant`() {
                 let busy = Timer(timeInterval: 0.001, repeats: true) { _ in
                     RunLoop.main.perform {}
                 }

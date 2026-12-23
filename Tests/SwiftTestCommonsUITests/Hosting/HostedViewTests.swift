@@ -22,7 +22,7 @@
 
                 private let size = CGSize(width: 40, height: 40)
 
-                @Test func rendersDifferFromABlankReference() throws {
+                @Test func `a filled view does not match a blank reference, and a blank view does`() throws {
                     let blank = HostedView(Color.clear, size: size)
                     defer { blank.close() }
                     let reference = try blank.render()
@@ -32,7 +32,7 @@
                     #expect(try blank.matches(reference))
                 }
 
-                @Test func everyOperationThrowsAfterClosing() async throws {
+                @Test func `every operation throws after the host is closed, and closing twice is safe`() async throws {
                     let hosted = HostedView(Color.red, size: size, scale: 1)
                     let reference = try hosted.render()
                     hosted.close()
@@ -46,7 +46,7 @@
                     await #expect(throws: RenderingError.closed) { try await hosted.waitForStableRender() }
                 }
 
-                @Test func releasingWithoutClosingTakesTheWindowDown() {
+                @Test func `releasing a host without closing it takes its window down`() {
                     var hosted: HostedView<Color>? = HostedView(Color.red, size: size)
                     let window = hosted?.window
                     #expect(window?.isVisible == true)
@@ -55,14 +55,14 @@
                     #expect(window?.contentView == nil)
                 }
 
-                @Test func hiddenWindowsStillRender() throws {
+                @Test func `a host with a hidden window still renders pixels`() throws {
                     let hosted = HostedView(Color.red, size: size, visible: false, scale: 1)
                     defer { hosted.close() }
                     #expect(!hosted.window.isVisible)
                     #expect(try hosted.render().pixelData.contains { $0 != 0 })
                 }
 
-                @Test func referencesOfAnotherSizeAreRejected() throws {
+                @Test func `matching a reference of another size throws a size mismatch`() throws {
                     let small = HostedView(Color.red, size: CGSize(width: 10, height: 10), scale: 1)
                     defer { small.close() }
                     let large = HostedView(Color.blue, size: CGSize(width: 20, height: 10), scale: 1)
@@ -73,7 +73,7 @@
                     #expect(throws: mismatch) { try large.matches(reference) }
                 }
 
-                @Test func matchingHonorsBothTolerances() throws {
+                @Test func `matching honors the channel tolerance and the maximum differing fraction`() throws {
                     let half = HStack(spacing: 0) {
                         Color.red
                         Color.blue
@@ -89,7 +89,7 @@
                     #expect(try hosted.matches(reference, channelTolerance: 255))
                 }
 
-                @Test func assigningContentUpdatesTheRender() throws {
+                @Test func `assigning new content changes the render`() throws {
                     let hosted = HostedView(Color.red, size: size, scale: 1)
                     defer { hosted.close() }
                     let red = try hosted.render()
@@ -98,7 +98,7 @@
                     #expect(try hosted.waitForStableRender() != red)
                 }
 
-                @Test func fittingWidthUsesTheIdealHeight() throws {
+                @Test func `fitting a width gives the window, view, and render the content's ideal height`() throws {
                     let hosted = try HostedView(Color.red.frame(height: 30), fittingWidth: 50, scale: 1)
                     defer { hosted.close() }
                     #expect(hosted.window.frame.size == CGSize(width: 50, height: 30))
@@ -106,7 +106,7 @@
                     #expect(try hosted.render().pixelSize == CGSize(width: 50, height: 30))
                 }
 
-                @Test func fittingWidthWrapsText() throws {
+                @Test func `text fitted to a narrow width wraps and grows taller`() throws {
                     let text = Text("A sentence that needs several lines in a narrow window")
                     let wide = try HostedView(text, fittingWidth: 600)
                     defer { wide.close() }
@@ -115,13 +115,13 @@
                     #expect(narrow.view.frame.height > wide.view.frame.height * 2)
                 }
 
-                @Test func contentWithoutAHeightCannotBeFitted() {
+                @Test func `fitting content without a height throws an invalid size error`() {
                     #expect(throws: RenderingError.invalidSize(CGSize(width: 50, height: 0))) {
                         try HostedView(Color.red.frame(height: 0), fittingWidth: 50)
                     }
                 }
 
-                @Test func contentLargerThanTheWindowKeepsTheRequestedSize() throws {
+                @Test func `content larger than the window keeps the requested size`() throws {
                     let hosted = HostedView(Color.red.frame(width: 300, height: 300), size: size, scale: 1)
                     defer { hosted.close() }
                     #expect(try hosted.render().pixelSize == size)
@@ -129,7 +129,7 @@
                 }
 
                 @Test(arguments: [1.0, 2.0])
-                func fixedScaleSetsPixelSize(scale: CGFloat) throws {
+                func `a fixed scale sets the pixel size of every kind of render`(scale: CGFloat) throws {
                     let hosted = HostedView(Color.red, size: CGSize(width: 30, height: 20), scale: scale)
                     defer { hosted.close() }
                     let expected = CGSize(width: 30 * scale, height: 20 * scale)
@@ -138,7 +138,7 @@
                     #expect(try hosted.waitForStableRender().pixelSize == expected)
                 }
 
-                @Test func zeroTimeoutTakesOneSample() throws {
+                @Test func `a zero timeout is unstable unless one stable frame is enough`() throws {
                     let hosted = HostedView(Color.red, size: size, scale: 1)
                     defer { hosted.close() }
                     #expect(throws: RenderingError.unstable) { try hosted.waitForStableRender(timeout: .zero) }
@@ -147,7 +147,7 @@
                     #expect(try frame == hosted.render())
                 }
 
-                @Test func suspendingWaitsLetTasksDeliverContent() async throws {
+                @Test func `the suspending wait lets a view's task deliver its content`() async throws {
                     let hosted = HostedView(LateContent(), size: size, scale: 1)
                     defer { hosted.close() }
                     let early = try hosted.render()
@@ -163,7 +163,7 @@
             #else
                 // Package tests on iOS run without a host app, where SwiftUI never builds a
                 // hosted hierarchy. Renders must report that instead of returning blank pixels.
-                @Test func hostlessRendersThrow() throws {
+                @Test func `every render throws when the tests have no host app`() throws {
                     let hosted = HostedView(Color.red, size: CGSize(width: 40, height: 40), scale: 1)
                     defer { hosted.close() }
                     let reference = try ViewRendering.renderedFrame(

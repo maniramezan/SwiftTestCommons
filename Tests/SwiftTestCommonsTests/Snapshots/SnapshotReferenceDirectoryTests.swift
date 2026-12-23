@@ -3,8 +3,7 @@ import Testing
 import SwiftTestCommons
 
 struct SnapshotReferenceDirectoryTests {
-    @Test
-    func sourceReferencesTakePrecedence() throws {
+    @Test func `references beside the source file win over bundled ones`() throws {
         try withTemporaryDirectory { directory in
             let source = directory.url.appendingPathComponent("Sources")
             let resources = directory.url.appendingPathComponent("Resources")
@@ -18,7 +17,7 @@ struct SnapshotReferenceDirectoryTests {
     }
 
     @Test(arguments: [true, false])
-    func bundledReferencesWorkEvenWhenSourceDirectoryExists(sourceExists: Bool) throws {
+    func `bundled references are used when the source folder has none or is missing`(sourceExists: Bool) throws {
         try withTemporaryDirectory { directory in
             let source = directory.url.appendingPathComponent("Sources")
             if sourceExists {
@@ -33,8 +32,7 @@ struct SnapshotReferenceDirectoryTests {
         }
     }
 
-    @Test
-    func onlySuppliedResourcesAreSearchedInOrder() throws {
+    @Test func `only the supplied resource folders are searched, in order`() throws {
         try withTemporaryDirectory { directory in
             let first = directory.url.appendingPathComponent("First")
             let second = directory.url.appendingPathComponent("Second")
@@ -48,8 +46,7 @@ struct SnapshotReferenceDirectoryTests {
         }
     }
 
-    @Test
-    func aRegularFileIsNotAReferenceDirectory() throws {
+    @Test func `a regular file is not accepted as a reference directory`() throws {
         try withTemporaryDirectory { directory in
             let references = directory.url.appendingPathComponent("__Snapshots__")
             try FileManager.default.createDirectory(at: references, withIntermediateDirectories: true)

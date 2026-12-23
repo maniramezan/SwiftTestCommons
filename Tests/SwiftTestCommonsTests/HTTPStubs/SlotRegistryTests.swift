@@ -4,7 +4,7 @@ import Testing
 @testable import SwiftTestCommons
 
 struct SlotRegistryTests {
-    @Test func aFullRegistryThrowsWhenNoSlotIsReleasedInTime() async throws {
+    @Test func `a full registry throws when no slot is released in time`() async throws {
         let registry = SlotRegistry(capacity: 1)
         #expect(try await registry.acquire(owner: UUID(), waitingUpTo: .zero) { _ in .empty() } == 0)
         await #expect(throws: StubbedURLSession.PoolExhausted()) {
@@ -12,7 +12,7 @@ struct SlotRegistryTests {
         }
     }
 
-    @Test func aWaitingOwnerTakesTheReleasedSlot() async throws {
+    @Test func `a waiting owner takes the slot that is released`() async throws {
         let registry = SlotRegistry(capacity: 1)
         let first = UUID()
         _ = try await registry.acquire(owner: first, waitingUpTo: .zero) { _ in .empty() }
@@ -24,7 +24,7 @@ struct SlotRegistryTests {
         #expect(registry.handler(for: 0) != nil)
     }
 
-    @Test func cancellationEndsTheWait() async throws {
+    @Test func `cancelling the task ends the wait for a slot`() async throws {
         let registry = SlotRegistry(capacity: 0)
         let waiting = Task {
             try await registry.acquire(owner: UUID(), waitingUpTo: .seconds(30)) { _ in .empty() }

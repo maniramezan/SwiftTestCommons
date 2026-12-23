@@ -7,7 +7,7 @@ struct FixtureDirectoryTests {
         let itemName: String
     }
 
-    @Test func fixturesAreReadBelowTheRootAndDecodeUTF8() throws {
+    @Test func `nested fixtures are read as text or data, and text that is not UTF-8 throws`() throws {
         try withTemporaryDirectory { directory in
             try directory.write("hello", named: "nested/sample.txt")
             let fixtures = FixtureDirectory(root: directory.url)
@@ -19,14 +19,14 @@ struct FixtureDirectoryTests {
     }
 
     @Test(arguments: ["../outside", "missing", "", "/etc/hosts"])
-    func missingAndEscapingNamesThrow(name: String) throws {
+    func `missing, empty, absolute, and escaping names throw when read`(name: String) throws {
         try withTemporaryDirectory { directory in
             let fixtures = FixtureDirectory(root: directory.url)
             #expect(throws: CocoaError.self) { try fixtures.data(named: name) }
         }
     }
 
-    @Test func locationsStayBelowTheRoot() throws {
+    @Test func `a fixture URL resolves below the root and an escaping name throws`() throws {
         try withTemporaryDirectory { directory in
             let written = try directory.write("hello", named: "nested/sample.txt")
             let fixtures = FixtureDirectory(root: directory.url)
@@ -36,7 +36,7 @@ struct FixtureDirectoryTests {
     }
 
     @Test(arguments: ["link", "link/new.txt", "dangling"])
-    func linksOutOfTheRootAreRejectedEvenWithoutADestination(name: String) throws {
+    func `links out of the root are rejected even when their destination does not exist`(name: String) throws {
         try withTemporaryDirectory { directory in
             try directory.write("outside", named: "outside/secret.txt")
             let root = try directory.write("inside", named: "root/fixture.txt").deletingLastPathComponent()
@@ -50,7 +50,7 @@ struct FixtureDirectoryTests {
         }
     }
 
-    @Test func retargetingTheRootChangesSubsequentLookups() throws {
+    @Test func `lookups follow the root after its symlink is retargeted`() throws {
         try withTemporaryDirectory { directory in
             let first = try directory.write("first", named: "first/item").deletingLastPathComponent()
             let second = try directory.write("second", named: "second/item").deletingLastPathComponent()
@@ -66,7 +66,7 @@ struct FixtureDirectoryTests {
         }
     }
 
-    @Test func jsonFixturesUseTheSuppliedDecoder() throws {
+    @Test func `JSON fixtures decode with the supplied decoder`() throws {
         try withTemporaryDirectory { directory in
             try directory.write(#"{"item_name":"first"}"#, named: "item.json")
             let fixtures = FixtureDirectory(root: directory.url)
@@ -77,7 +77,7 @@ struct FixtureDirectoryTests {
         }
     }
 
-    @Test func bundleFixturesResolveBelowTheResourceRoot() throws {
+    @Test func `a bundle's fixtures resolve below its resource folder and optional subdirectory`() throws {
         let resources = try #require(Bundle.main.resourceURL)
         #expect(try FixtureDirectory(bundle: .main).root == resources)
         let nested = try FixtureDirectory(bundle: .main, subdirectory: "Fixtures")

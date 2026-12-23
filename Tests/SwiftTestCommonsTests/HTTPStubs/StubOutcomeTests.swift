@@ -16,7 +16,7 @@ struct StubOutcomeTests {
         StubResponse(statusCode: statusCode, headers: ["Content-Type": contentType], body: Data(body.utf8))
     }
 
-    @Test func factoriesSetTheBodyStatusAndContentType() throws {
+    @Test func `response factories set the body, status code, and content type`() throws {
         let data = Data("raw".utf8)
         #expect(try response(.json("{}", statusCode: 201)) == expected("{}", "application/json", 201))
         #expect(try response(.json(encoding: [1], statusCode: 202)) == expected("[1]", "application/json", 202))
@@ -30,20 +30,20 @@ struct StubOutcomeTests {
         #expect(try response(.text("hi")).statusCode == 200)
     }
 
-    @Test func emptyResponsesHaveNoBody() throws {
+    @Test func `an empty response has no body, defaults to 204, and keeps custom headers`() throws {
         #expect(try response(.empty()) == StubResponse(statusCode: 204, chunks: []))
         let created = try response(.empty(statusCode: 201, headers: ["Location": "/items/1"]))
         #expect(created == StubResponse(statusCode: 201, headers: ["Location": "/items/1"], chunks: []))
     }
 
-    @Test func headersAddToOrReplaceTheContentType() throws {
+    @Test func `extra headers are added, and a content type in any case replaces the default`() throws {
         let tagged = try response(.json("{}", headers: ["ETag": "1"]))
         #expect(tagged.headers == ["Content-Type": "application/json", "ETag": "1"])
         let replaced = ["content-type": "application/problem+json"]
         #expect(try response(.json(encoding: Item(id: 1), headers: replaced)).headers == replaced)
     }
 
-    @Test func encodedValuesUseTheSuppliedEncoder() throws {
+    @Test func `encoded values use the supplied encoder, and encoding failures throw`() throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .prettyPrinted
         let item = Item(id: 7)

@@ -13,7 +13,7 @@ struct WithTemporaryDirectoryTests {
         url.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
     }
 
-    @Test func theDirectoryIsLabeledAndRemovedAfterASynchronousBody() throws {
+    @Test func `the directory name has the prefix and is removed after a synchronous body`() throws {
         let url = try withTemporaryDirectory(prefix: "ExampleTests") { directory in
             #expect(exists(directory.url))
             return directory.url
@@ -22,7 +22,7 @@ struct WithTemporaryDirectoryTests {
         #expect(!exists(url))
     }
 
-    @Test func theDirectoryIsRemovedAfterAnAsynchronousBody() async throws {
+    @Test func `the directory is removed after an asynchronous body`() async throws {
         let model = Model()
         let returned = try await withTemporaryDirectory { directory in
             await Task.yield()
@@ -35,7 +35,7 @@ struct WithTemporaryDirectoryTests {
         #expect(!exists(model.url))
     }
 
-    @Test func aThrowingBodyStillRemovesTheDirectory() async {
+    @Test func `the directory is removed when a synchronous or asynchronous body throws`() async {
         let model = Model()
         #expect(throws: TestError("sync")) {
             try withTemporaryDirectory { directory in
@@ -59,7 +59,7 @@ struct WithTemporaryDirectoryTests {
 
     #if canImport(Darwin)
         // Linux test containers often run as root, which ignores directory permissions.
-        @Test func aFailedCleanupIsReportedUnlessTheBodyFailed() throws {
+        @Test func `a failed cleanup throws, unless the body already threw its own error`() throws {
             let model = Model()
             func lock(_ directory: TemporaryDirectory) throws {
                 let folder = try directory.write("kept", named: "locked/file.txt").deletingLastPathComponent()

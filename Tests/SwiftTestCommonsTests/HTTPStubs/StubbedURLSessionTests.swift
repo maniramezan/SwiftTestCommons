@@ -20,7 +20,7 @@ struct StubbedURLSessionTests {
         url = try #require(URL(string: "https://example.test/items?page=1"))
     }
 
-    @Test func scriptedOutcomesAnswerInOrder() async throws {
+    @Test func `scripted responses and failures answer requests in order`() async throws {
         let outcomes: [StubOutcome] = [
             .json(#"{"id":1}"#), .failure(URLError(.timedOut)), .text("busy", statusCode: 503),
         ]
@@ -42,7 +42,7 @@ struct StubbedURLSessionTests {
         }
     }
 
-    @Test func anExhaustedScriptRecordsTheUnexpectedRequest() async throws {
+    @Test func `a request beyond the script fails and is recorded as unexpected until a reset`() async throws {
         try await withStubbedURLSession(outcomes: [.empty()]) { stub in
             _ = try await stub.session.data(from: url)
             let extra = try #require(URL(string: "https://example.test/extra"))
@@ -60,7 +60,7 @@ struct StubbedURLSessionTests {
         }
     }
 
-    @Test func exhaustionPoliciesAnswerExpectedRequests() async throws {
+    @Test func `fallback and repeating policies answer requests after the script ends`() async throws {
         try await withStubbedURLSession(outcomes: [], exhaustion: .fallback(.empty())) { stub in
             let (data, response) = try await stub.session.data(from: url)
             #expect(data.isEmpty)
@@ -75,7 +75,7 @@ struct StubbedURLSessionTests {
         }
     }
 
-    @Test func routesAnswerByMethodAndPath() async throws {
+    @Test func `routes answer by method and path, and an unmatched request is unexpected`() async throws {
         let routes = [
             StubRoute("POST", "/items", .json(#"{"id":2}"#, statusCode: 201)),
             StubRoute("/items", .json("[]")),
@@ -94,7 +94,7 @@ struct StubbedURLSessionTests {
         }
     }
 
-    @Test func anUnmatchedOutcomeMakesOtherRequestsExpected() async throws {
+    @Test func `an unmatched outcome answers other requests without marking them unexpected`() async throws {
         try await withStubbedURLSession(routes: [], unmatched: .empty(statusCode: 404)) { stub in
             let (_, response) = try await stub.session.data(from: url)
             #expect((response as? HTTPURLResponse)?.statusCode == 404)
@@ -102,7 +102,7 @@ struct StubbedURLSessionTests {
         }
     }
 
-    @Test func unmatchedRequestsAreNamedInTheError() async throws {
+    @Test func `the unmatched request error names the method and the exact path`() async throws {
         let traffic = StubTraffic(.routes([], unmatched: nil))
         var request = URLRequest(url: url)
         request.httpMethod = "PUT"
@@ -118,7 +118,7 @@ struct StubbedURLSessionTests {
         #expect(unmatched?.path == "/items/")
     }
 
-    @Test func redirectsAreFollowedAndRecorded() async throws {
+    @Test func `a 307 redirect is followed with its method and body, and both requests are recorded`() async throws {
         let target = try #require(URL(string: "https://example.test/moved"))
         let outcomes: [StubOutcome] = [.redirect(to: target, statusCode: 307), .text("arrived")]
         try await withStubbedURLSession(outcomes: outcomes) { stub in
@@ -145,7 +145,7 @@ struct StubbedURLSessionTests {
         }
 
         @Test(.timeLimit(.minutes(1)))
-        func aDelegateCanRefuseARedirect() async throws {
+        func `a delegate that refuses a redirect receives the redirect response`() async throws {
             let target = try #require(URL(string: "https://example.test/moved"))
             try await withStubbedURLSession(outcomes: [.redirect(to: target)]) { stub in
                 let (_, response) = try await stub.session.data(from: url, delegate: RefusesRedirects())
@@ -171,7 +171,7 @@ struct StubbedURLSessionTests {
 
         // Also covers sessions a client creates from the stub's configuration.
         @Test(.timeLimit(.minutes(1)))
-        func streamedChunksArriveOneByOneInASessionMadeFromTheConfiguration() async throws {
+        func `streamed chunks arrive one by one in a session made from the stub's configuration`() async throws {
             let (chunks, sender) = AsyncThrowingStream<Data, any Error>.makeStream()
             try await withStubbedURLSession(outcomes: [.stream(chunks, contentType: "text/event-stream")]) { stub in
                 let delegate = ReceivesChunks()
@@ -193,7 +193,7 @@ struct StubbedURLSessionTests {
         }
 
         @Test(.timeLimit(.minutes(1)))
-        func cancellingAStreamedResponseEndsTheStreamAfterTheChunksReceived() async throws {
+        func `cancelling a streamed response ends the stream and delivers no more chunks`() async throws {
             let (chunks, sender) = AsyncThrowingStream<Data, any Error>.makeStream()
             let terminated = AsyncGate()
             sender.onTermination = { _ in terminated.open() }
@@ -216,7 +216,7 @@ struct StubbedURLSessionTests {
         }
     #endif
 
-    @Test func streamedBodiesArriveCompletelyOrFail() async throws {
+    @Test func `a streamed body arrives completely, or fails with the stream's error`() async throws {
         let (chunks, sender) = AsyncThrowingStream<Data, any Error>.makeStream()
         let (broken, breaker) = AsyncThrowingStream<Data, any Error>.makeStream()
         for chunk in ["one", "two"] { sender.yield(Data(chunk.utf8)) }
@@ -235,7 +235,7 @@ struct StubbedURLSessionTests {
         }
     }
 
-    @Test func chunkedBodiesArriveCompletely() async throws {
+    @Test func `a chunked body arrives completely`() async throws {
         let chunks = [Data("one".utf8), Data("two".utf8)]
         try await withStubbedURLSession(outcomes: [.chunks(chunks, contentType: "text/plain")]) { stub in
             let (data, _) = try await stub.session.data(from: url)
@@ -244,7 +244,7 @@ struct StubbedURLSessionTests {
     }
 
     @Test(.timeLimit(.minutes(1)))
-    func anExhaustedPoolThrowsInsteadOfSharingSlots() async throws {
+    func `a full pool throws after the wait and gives a released slot to a waiting stub`() async throws {
         var stubs: [StubbedURLSession] = []
         while stubs.count < StubbedURLSession.maxConcurrentSessions {
             stubs.append(try await StubbedURLSession(outcomes: []))
@@ -263,7 +263,7 @@ struct StubbedURLSessionTests {
         for stub in stubs { await stub.release() }
     }
 
-    @Test func recordedRequestsKeepHeadersAndBodies() async throws {
+    @Test func `recorded requests keep their method, headers, and decodable bodies`() async throws {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpAdditionalHeaders = ["X-Client": "tests"]
         try await withStubbedURLSession(
@@ -290,7 +290,7 @@ struct StubbedURLSessionTests {
 
     #if !canImport(FoundationNetworking)
         // FoundationNetworking keeps upload-task bodies on the task, out of custom protocols' reach.
-        @Test func uploadTaskBodiesAreRecorded() async throws {
+        @Test func `the body of an upload task is recorded`() async throws {
             try await withStubbedURLSession(outcomes: [.empty()]) { stub in
                 var request = URLRequest(url: url)
                 request.httpMethod = "PUT"
@@ -299,7 +299,7 @@ struct StubbedURLSessionTests {
             }
         }
 
-        @Test func unreadableBodyStreamsFailTheRequestUnrecorded() async throws {
+        @Test func `a request with an unreadable body stream fails and is not recorded`() async throws {
             try await withStubbedURLSession(outcomes: [.empty()]) { stub in
                 var request = URLRequest(url: url)
                 request.httpMethod = "PUT"
@@ -310,7 +310,7 @@ struct StubbedURLSessionTests {
         }
     #endif
 
-    @Test func handlerErrorsFailTheRequest() async throws {
+    @Test func `an error thrown by the handler fails the request without marking it unexpected`() async throws {
         try await withStubbedURLSession(handler: { _ in throw URLError(.timedOut) }) { stub in
             let error = await #expect(throws: URLError.self) { try await stub.session.data(from: url) }
             #expect(error?.code == .timedOut)
@@ -318,7 +318,7 @@ struct StubbedURLSessionTests {
         }
     }
 
-    @Test func concurrentSessionsAreIsolated() async throws {
+    @Test func `concurrent stubs answer and record only their own requests`() async throws {
         var stubs: [StubbedURLSession] = []
         for index in 0..<8 {
             stubs.append(try await StubbedURLSession(outcomes: [.text("\(index)")]))
@@ -338,7 +338,9 @@ struct StubbedURLSessionTests {
     }
 
     @Test(arguments: [false, true])
-    func endingAStubCancelsRetainedSessionTasksBeforeReusingItsSlot(explicitlyInvalidate: Bool) async throws {
+    func `ending a stub cancels its session's tasks before another stub reuses the slot`(
+        explicitlyInvalidate: Bool
+    ) async throws {
         var first: StubbedURLSession? = try await StubbedURLSession(outcomes: [.text("first")])
         let session = try #require(first?.session)
         let failure = CallRecorder<URLError.Code?>()
@@ -360,7 +362,7 @@ struct StubbedURLSessionTests {
         await second.release()
     }
 
-    @Test func asyncHandlersCanHoldARequestInFlight() async throws {
+    @Test func `an asynchronous handler can hold a request in flight`() async throws {
         let gate = AsyncGate()
         let handler: @Sendable (URLRequest) async throws -> StubOutcome = { _ in
             try await gate.wait()
@@ -376,7 +378,7 @@ struct StubbedURLSessionTests {
         }
     }
 
-    @Test func cancellingARequestCancelsItsHandler() async throws {
+    @Test func `cancelling a request cancels its handler`() async throws {
         let gate = AsyncGate()
         let cancelled = AsyncGate()
         let handler: @Sendable (URLRequest) async throws -> StubOutcome = { _ in
@@ -398,7 +400,7 @@ struct StubbedURLSessionTests {
     }
 
     @Test(.timeLimit(.minutes(1)))
-    func cancellationRacingWithDeliveryNeitherHangsNorCorrupts() async throws {
+    func `cancellation racing with delivery ends in the full body or a cancelled error`() async throws {
         try await withStubbedURLSession(outcomes: [], exhaustion: .fallback(.text("done"))) { stub in
             await withTaskGroup(of: Void.self) { group in
                 for _ in 0..<200 {
@@ -416,7 +418,7 @@ struct StubbedURLSessionTests {
         }
     }
 
-    @Test func waitingForMissingRequestsTimesOut() async throws {
+    @Test func `waiting for requests that never arrive times out`() async throws {
         try await withStubbedURLSession(outcomes: []) { stub in
             _ = await #expect(throws: ObservationTimeout<[URLRequest]>.self) {
                 try await stub.waitForRequests(1, timeout: .milliseconds(10))

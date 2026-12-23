@@ -2,6 +2,8 @@
 
 Shared test helpers for Swift packages, apps, and tools.
 
+Upgrading from an earlier release? See [Migrating between releases](Sources/SwiftTestCommons/SwiftTestCommons.docc/MigratingBetweenReleases.md).
+
 | Product | Imports | Link it into |
 |---|---|---|
 | `SwiftTestCommons` | Foundation, Synchronization, and CoreGraphics where available | Anything, including shipping tools |
@@ -26,23 +28,16 @@ may use another language mode. CI builds it with Xcode 26.6, and with Swift 6.2 
 Hosted rendering on iOS, Mac Catalyst, tvOS, and visionOS needs a test target with a host app. Each
 symbol's documentation names the platforms it is missing on.
 
-## Migrating from 0.9
+## Upgrading
 
-The repository URL stays the same. Update both the product dependency and the Swift import in each
-target. In Xcode, replace the old products in the target's linked libraries.
+**[Migrating between releases](Sources/SwiftTestCommons/SwiftTestCommons.docc/MigratingBetweenReleases.md)** has a before and after
+example for every breaking change.
 
-| Previous product and import | New product and import |
-|---|---|
-| `TestCommons` | `SwiftTestCommons` |
-| `TestCommonsUI` | `SwiftTestCommonsUI` |
-| `TestCommonsXCUI` | `SwiftTestCommonsXCUI` |
-
-Replace `try hosted.rendersDifferently(from: reference)` with `try !hosted.matches(reference)`.
-Both expressions compare pixels exactly and throw if the frame sizes differ.
-
-The 0.10 changes also affect tests that inspect redirects, retarget fixture roots, or catch script errors.
-Redirects across origins drop explicit credentials and cookies. Fixture lookups follow the root's current
-destination. `ScriptedValues.next()` now throws only `ScriptExhausted`.
+- From 0.9 to 0.10: the products and modules are named `SwiftTestCommons`, `SwiftTestCommonsUI`, and
+  `SwiftTestCommonsXCUI`, without a change to the repository URL. Some arguments have shorter names, and
+  redirects no longer carry credentials along.
+- From 0.8 to 0.9: UI test helpers are methods with `Duration` timeouts, rendering throws instead of
+  returning `nil`, and stubbed sessions answer with outcomes.
 
 ## Installation
 
@@ -204,6 +199,7 @@ package-wide: it supports macOS 13 and iOS 17, and core consumers never resolve 
 preferences at SwiftTestCommons' deployment minimums without raising UserDefaultMacro's
 platform requirements. It uses the sibling UserDefaultMacro checkout by default;
 `USERDEFAULT_MACRO_PATH` overrides it. Local paths are used only by this harness.
+It also has one test target per product that depends on that product alone.
 
 ```sh
 swift test --package-path Integrations/ConsumerTests

@@ -24,7 +24,9 @@ extension StubbedURLSessionTests {
             ("https://example.test/end", true), ("https://example.test:8443/end", false),
             ("https://other.test/end", false),
         ])
-        func credentialsAndCookiesStayWithTheirOrigin(location: String, sameOrigin: Bool) async throws {
+        func `a redirect always drops credentials, and drops cookies when the origin changes`(
+            location: String, sameOrigin: Bool
+        ) async throws {
             try await withStubbedURLSession(outcomes: [try redirect(to: location), .text("arrived")]) { stub in
                 var request = URLRequest(url: url)
                 for field in ["Authorization", "Proxy-Authorization", "Origin", "Cookie", "X-Key"] {
@@ -47,7 +49,7 @@ extension StubbedURLSessionTests {
 
         #if !canImport(FoundationNetworking)
             // FoundationNetworking does not expose session-level headers to custom protocols.
-            @Test func sessionHeadersAreSentToEveryOrigin() async throws {
+            @Test func `headers set on the session configuration are sent to every origin`() async throws {
                 let configuration = URLSessionConfiguration.ephemeral
                 let headers = ["Authorization": "Bearer session", "Cookie": "a=b"]
                 configuration.httpAdditionalHeaders = headers
@@ -74,7 +76,7 @@ extension StubbedURLSessionTests {
             }
         }
 
-        @Test func onlyApplePlatformsConsultTheRedirectDelegate() async throws {
+        @Test func `the redirect delegate is consulted on Apple platforms only`() async throws {
             try await withStubbedURLSession(outcomes: [try redirect(to: "/end"), .text("arrived")]) { stub in
                 let delegate = RecordsRedirects()
                 let session = URLSession(configuration: stub.configuration, delegate: delegate, delegateQueue: nil)
@@ -94,7 +96,9 @@ extension StubbedURLSessionTests {
             (301, "POST", "GET"), (302, "POST", "GET"), (303, "POST", "GET"), (307, "POST", "POST"),
             (308, "POST", "POST"), (301, "PUT", "PUT"), (302, "PUT", "PUT"), (303, "PUT", "GET"),
         ])
-        func statusCodesDecideTheMethodAndBody(statusCode: Int, method: String, expected: String) async throws {
+        func `the redirect status code decides whether the method and body are kept`(
+            statusCode: Int, method: String, expected: String
+        ) async throws {
             let outcomes = [try redirect(to: "/end", statusCode: statusCode), .empty()]
             try await withStubbedURLSession(outcomes: outcomes) { stub in
                 var request = URLRequest(url: url)
@@ -109,7 +113,7 @@ extension StubbedURLSessionTests {
             }
         }
 
-        @Test func seeOtherTurnsHeadIntoGet() async throws {
+        @Test func `a 303 redirect turns HEAD into GET`() async throws {
             try await withStubbedURLSession(outcomes: [try redirect(to: "/end", statusCode: 303), .empty()]) { stub in
                 var request = URLRequest(url: url)
                 request.httpMethod = "HEAD"
@@ -118,7 +122,7 @@ extension StubbedURLSessionTests {
             }
         }
 
-        @Test func relativeLocationsResolveAtEveryHop() async throws {
+        @Test func `each relative location resolves against the URL of the previous hop`() async throws {
             let outcomes = [
                 try redirect(to: "next"), try redirect(to: "/root"), try redirect(to: "//other.test/b/c"),
                 try redirect(to: "../up?q=1"), .text("arrived"),
@@ -136,7 +140,7 @@ extension StubbedURLSessionTests {
             }
         }
 
-        @Test func twentyRedirectsAreFollowedAndTheNextOneFails() async throws {
+        @Test func `twenty redirects are followed and the next one fails`() async throws {
             let hops = Array(repeating: try redirect(to: "/again"), count: RedirectPolicy.maxRedirects)
             try await withStubbedURLSession(outcomes: hops + [.text("arrived")]) { stub in
                 let (data, _) = try await stub.session.data(from: url)
@@ -151,7 +155,7 @@ extension StubbedURLSessionTests {
         }
 
         @Test(arguments: [300, 304, 305])
-        func otherStatusCodesAreDeliveredWithTheirLocation(statusCode: Int) async throws {
+        func `status codes 300, 304, and 305 are delivered with their Location header`(statusCode: Int) async throws {
             try await withStubbedURLSession(outcomes: [try redirect(to: "/end", statusCode: statusCode)]) { stub in
                 let (_, response) = try await stub.session.data(from: url)
                 let http = try #require(response as? HTTPURLResponse)

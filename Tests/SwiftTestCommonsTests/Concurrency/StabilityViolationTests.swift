@@ -2,7 +2,7 @@ import Testing
 import SwiftTestCommons
 
 struct StabilityViolationTests {
-    @Test func descriptionIncludesTheObservationAndElapsedTime() {
+    @Test func `the description includes the observation and the elapsed time`() {
         let violation = StabilityViolation(observation: ["saved"], elapsed: .seconds(2))
         #expect(violation.observation == ["saved"])
         #expect(violation.elapsed == .seconds(2))

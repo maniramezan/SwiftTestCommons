@@ -3,7 +3,7 @@ import Testing
 import SwiftTestCommons
 
 struct TemporaryUserDefaultsTests {
-    @Test func suitesAreIndependentAndPersistAcrossInstances() throws {
+    @Test func `suites are independent, and removing one clears it for every instance`() throws {
         try withTemporaryUserDefaults { first in
             try withTemporaryUserDefaults { second in
                 #expect(first.suiteName != second.suiteName)
@@ -21,7 +21,7 @@ struct TemporaryUserDefaultsTests {
         }
     }
 
-    @Test func aFixedNameErasesEarlierValuesAndSeedsNewOnes() throws {
+    @Test func `a fixed suite name erases earlier values and seeds the new ones`() throws {
         let name = "SwiftTestCommonsTests.\(UUID().uuidString)"
         let first = try TemporaryUserDefaults(suiteName: name, values: ["old": true])
         #expect(first.suiteName == name)
@@ -33,7 +33,7 @@ struct TemporaryUserDefaultsTests {
         #expect(second.defaults.stringArray(forKey: "tags") == ["a", "b"])
     }
 
-    @Test func valuesOutsidePropertyListsAreRejected() {
+    @Test func `a value that property lists cannot store is rejected with its key`() {
         struct Custom: Sendable {}
         #expect(throws: TemporaryUserDefaults.CreationError.unsupportedValue(key: "custom")) {
             try TemporaryUserDefaults(values: ["custom": Custom(), "valid": 1])
@@ -42,7 +42,7 @@ struct TemporaryUserDefaultsTests {
 
     #if !canImport(FoundationNetworking)
         // Only Apple's Foundation refuses the global domain as a suite.
-        @Test func anUnavailableSuiteIsReported() {
+        @Test func `a suite name that cannot be opened throws an error naming it`() {
             let name = UserDefaults.globalDomain
             #expect(throws: TemporaryUserDefaults.CreationError.unavailableSuite(name)) {
                 try TemporaryUserDefaults(suiteName: name)

@@ -4,7 +4,7 @@
     @testable import SwiftTestCommonsUI
 
     struct PixelToleranceTests {
-        @Test func mixedChannelsMatchScalarComparison() {
+        @Test func `random pixels are compared like four separate channels at every tolerance`() {
             var seed: UInt32 = 42
             func sample() -> UInt32 {
                 seed = seed &* 1664525 &+ 1013904223
@@ -26,7 +26,7 @@
         }
 
         @Test(arguments: [0, 8, 16, 24] as [UInt32])
-        func everyChannelPairFollowsTheAbsoluteDifference(shift: UInt32) {
+        func `every pair of channel values exceeds the tolerance only by absolute difference`(shift: UInt32) {
             for tolerance in [0, 1, 2, 127, 254, 255] as [UInt8] {
                 let subject = PixelTolerance(tolerance)
                 var mistakes = 0

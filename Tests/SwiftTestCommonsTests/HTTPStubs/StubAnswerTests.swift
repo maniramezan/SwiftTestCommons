@@ -16,7 +16,7 @@ struct StubAnswerTests {
         target = try #require(URL(string: "https://example.test/moved"))
     }
 
-    @Test func redirectsCanBeFollowedWithoutTheClient() async throws {
+    @Test func `a followed redirect resolves to the next answer and records both requests`() async throws {
         let traffic = StubTraffic(.script(ScriptedValues([.redirect(to: target), .text("arrived")])))
         let answer = try await StubAnswer.resolve(
             URLRequest(url: url), followingRedirects: true, with: { try await traffic.answer($0) })
@@ -30,7 +30,9 @@ struct StubAnswerTests {
     }
 
     @Test(arguments: [(302, false), (304, true)])
-    func redirectsTheStubMustNotFollowAreReturned(statusCode: Int, followingRedirects: Bool) async throws {
+    func `a redirect is returned when following is off or its status code is not followed`(
+        statusCode: Int, followingRedirects: Bool
+    ) async throws {
         let answer = try await StubAnswer.resolve(
             URLRequest(url: url), followingRedirects: followingRedirects,
             with: { [target] _ in .redirect(to: target, statusCode: statusCode) })
@@ -41,7 +43,7 @@ struct StubAnswerTests {
         }
     }
 
-    @Test func endlessRedirectsFailAfterTheLimit() async {
+    @Test func `an endless redirect loop fails after the redirect limit`() async {
         let requests = CallRecorder<URLRequest>()
         await #expect {
             try await StubAnswer.resolve(

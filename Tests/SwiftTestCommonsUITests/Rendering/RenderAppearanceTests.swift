@@ -23,7 +23,7 @@
 
             private let size = CGSize(width: 4, height: 4)
 
-            @Test func omittedValuesOverrideNothing() {
+            @Test func `an appearance created without arguments overrides nothing`() {
                 let appearance = RenderAppearance()
                 #expect(appearance.colorScheme == nil)
                 #expect(appearance.colorSchemeContrast == nil)
@@ -36,7 +36,7 @@
             }
 
             // Each value is checked with both of its settings, so a default cannot pass for an override.
-            @Test func everyOverrideReachesTheEnvironment() throws {
+            @Test func `every appearance override reaches the environment of the rendered view`() throws {
                 for scheme in [ColorScheme.light, .dark] {
                     try expect(\.colorScheme, scheme, with: RenderAppearance(colorScheme: scheme))
                 }
@@ -61,7 +61,7 @@
                 }
             }
 
-            @Test func modifiersInsideTheContentWin() throws {
+            @Test func `environment modifiers inside the content win over the appearance`() throws {
                 let probe = EnvironmentProbe(\.layoutDirection, expected: .leftToRight)
                     .environment(\.layoutDirection, .leftToRight)
                 let frame = try ViewRendering.renderedFrame(
@@ -70,7 +70,7 @@
             }
 
             #if HOSTING_APPKIT
-                @Test func platformViewsFollowTheAppearance() {
+                @Test func `the hosting view takes its color scheme and layout direction from the appearance`() {
                     let cases: [(ColorScheme, NSAppearance.Name)] = [(.light, .aqua), (.dark, .darkAqua)]
                     for (scheme, name) in cases {
                         withHostedView(Color.red, size: size, appearance: RenderAppearance(colorScheme: scheme)) {

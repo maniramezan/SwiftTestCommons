@@ -3,7 +3,7 @@ import Testing
 import SwiftTestCommons
 
 struct ImmediateClockTests {
-    @Test func sleepsFinishAtOnceAndMoveTime() async throws {
+    @Test func `sleeps finish at once and move the clock forward by their duration`() async throws {
         let clock = ImmediateClock()
         #expect(clock.now.offset == .zero)
         #expect(clock.minimumResolution == .zero)
@@ -13,14 +13,14 @@ struct ImmediateClockTests {
         #expect(clock.now.offset == .seconds(31))
     }
 
-    @Test func timeNeverMovesBackward() async throws {
+    @Test func `sleeping until a past instant leaves the time unchanged`() async throws {
         let clock = ImmediateClock()
         try await clock.sleep(until: ImmediateClock.Instant(offset: .seconds(10)))
         try await clock.sleep(until: ImmediateClock.Instant(offset: .seconds(4)), tolerance: .seconds(1))
         #expect(clock.now.offset == .seconds(10))
     }
 
-    @Test func aCancelledSleepThrowsWithoutMovingTime() async {
+    @Test func `a sleep in a cancelled task throws without moving time`() async {
         let clock = ImmediateClock()
         let task = Task {
             withUnsafeCurrentTask { $0?.cancel() }
@@ -30,7 +30,7 @@ struct ImmediateClockTests {
         #expect(clock.now.offset == .zero)
     }
 
-    @Test func aRetryLoopRunsToCompletion() async throws {
+    @Test func `a retry loop with doubling delays completes and adds up its delays`() async throws {
         let clock = ImmediateClock()
         var delay = Duration.seconds(1)
         for _ in 0..<5 {
@@ -40,7 +40,7 @@ struct ImmediateClockTests {
         #expect(clock.now.offset == .seconds(31))
     }
 
-    @Test func dateProvidersFollowTheClock() async throws {
+    @Test func `a date provider advances with the clock from its starting date`() async throws {
         let clock = ImmediateClock()
         let start = Date(timeIntervalSince1970: 1_000)
         let now = clock.dateProvider(startingAt: start)

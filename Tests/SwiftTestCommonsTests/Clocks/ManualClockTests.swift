@@ -4,7 +4,7 @@ import Testing
 import SwiftTestCommons
 
 struct ManualClockTests {
-    @Test func pastAndPresentDeadlinesReturnImmediately() async throws {
+    @Test func `sleeping until now or for zero time returns immediately`() async throws {
         let clock = ManualClock()
         try await clock.sleep(until: clock.now)
         try await clock.sleep(for: .zero)
@@ -12,7 +12,7 @@ struct ManualClockTests {
         #expect(clock.minimumResolution == .zero)
     }
 
-    @Test func advancingResumesDueSleepersOnly() async throws {
+    @Test func `advancing resumes only the sleepers whose deadline has passed`() async throws {
         let clock = ManualClock()
         let order = TestValueBox<[Int]>([])
         let short = Task {
@@ -34,7 +34,7 @@ struct ManualClockTests {
         #expect(clock.now.offset == .seconds(5))
     }
 
-    @Test func concurrentRelativeAdvancesAccumulate() async throws {
+    @Test func `concurrent relative advances add up without losing any`() async throws {
         let clock = ManualClock()
         async let sleeper: Void = clock.sleep(until: clock.now.advanced(by: .seconds(10_000)))
         try await clock.waitForSleepers(1)
@@ -50,7 +50,7 @@ struct ManualClockTests {
         try await sleeper
     }
 
-    @Test func structuredSleepIsCancelledWhenObservationThrows() async throws {
+    @Test func `a child task's sleep is cancelled when its parent scope throws`() async throws {
         let clock = ManualClock()
         func observe() async throws {
             async let _: Void = clock.sleep(for: .seconds(30))
@@ -62,14 +62,14 @@ struct ManualClockTests {
         #expect(clock.sleeperCount == 0)
     }
 
-    @Test func movingToAnEarlierInstantKeepsTime() {
+    @Test func `advancing to an earlier instant leaves the time unchanged`() {
         let clock = ManualClock()
         clock.advance(by: .seconds(3))
         clock.advance(to: ManualClock.Instant(offset: .seconds(1)))
         #expect(clock.now.offset == .seconds(3))
     }
 
-    @Test func cancellationRemovesOnlyTheCancelledSleeper() async throws {
+    @Test func `cancelling one sleeper leaves the others waiting`() async throws {
         let clock = ManualClock()
         let cancelled = Task { try await clock.sleep(for: .seconds(1)) }
         let kept = Task { try await clock.sleep(for: .seconds(1)) }
@@ -82,7 +82,7 @@ struct ManualClockTests {
     }
 
     @Test(arguments: [Duration.zero, .seconds(1)])
-    func alreadyCancelledSleepThrows(duration: Duration) async {
+    func `a sleep in a cancelled task throws without registering a sleeper`(duration: Duration) async {
         let clock = ManualClock()
         let task = Task {
             withUnsafeCurrentTask { $0?.cancel() }
@@ -92,13 +92,13 @@ struct ManualClockTests {
         #expect(clock.sleeperCount == 0)
     }
 
-    @Test func waitingForMissingSleepersTimesOut() async {
+    @Test func `waiting for sleepers that never arrive times out`() async {
         await #expect(throws: ObservationTimeout<Int>.self) {
             try await ManualClock().waitForSleepers(1, timeout: .milliseconds(10))
         }
     }
 
-    @Test func oneAdvanceRunsOneIterationOfASleepLoop() async throws {
+    @Test func `one long advance runs only one iteration of a sleep loop`() async throws {
         let clock = ManualClock()
         let ticks = TestValueBox(0)
         let poller = Task {
@@ -122,7 +122,7 @@ struct ManualClockTests {
         #expect(ticks.get() == 3)
     }
 
-    @Test func theNextDeadlineIsTheEarliestSleeper() async throws {
+    @Test func `the next deadline is that of the earliest sleeper, or nil when nobody sleeps`() async throws {
         let clock = ManualClock()
         #expect(clock.nextDeadline == nil)
         #expect(clock.advanceToNextSleeper() == nil)
@@ -141,7 +141,7 @@ struct ManualClockTests {
         #expect(clock.nextDeadline == nil)
     }
 
-    @Test func advancingToTheNextSleeperWalksABackoffLoop() async throws {
+    @Test func `advancing to the next sleeper reports each delay of a backoff loop`() async throws {
         let clock = ManualClock()
         let retrying = Task {
             var delay = Duration.seconds(1)
@@ -160,7 +160,7 @@ struct ManualClockTests {
         #expect(clock.now.offset == .seconds(15))
     }
 
-    @Test func sleepersDueTogetherResumeTogether() async throws {
+    @Test func `sleepers with the same deadline all resume in one advance`() async throws {
         let clock = ManualClock()
         let sleepers = (0..<3).map { _ in Task { try await clock.sleep(for: .seconds(1)) } }
         try await clock.waitForSleepers(3)
@@ -169,7 +169,7 @@ struct ManualClockTests {
         #expect(clock.sleeperCount == 0)
     }
 
-    @Test func sleepersResumeByDeadlineThenByRegistration() async throws {
+    @Test func `sleepers resume by deadline, then in the order they registered`() async throws {
         let clock = ManualClock()
         let executor = SerialTaskExecutor()
         let resumed = CallRecorder<Int>()
@@ -187,7 +187,7 @@ struct ManualClockTests {
         #expect(resumed.calls == [1, 3, 5, 7, 2, 6, 0, 4])
     }
 
-    @Test func dateProvidersFollowManualTime() {
+    @Test func `a date provider follows manual advances from its starting date`() {
         let clock = ManualClock()
         let start = Date(timeIntervalSince1970: 86_400)
         let now = clock.dateProvider(startingAt: start)
@@ -199,7 +199,7 @@ struct ManualClockTests {
         #expect(ManualClock.Instant(offset: .seconds(-30)).date(startingAt: start) == start.addingTimeInterval(-30))
     }
 
-    @Test func instantsMeasureManualTime() {
+    @Test func `instants order by offset and measure the signed duration between them`() {
         let start = ManualClock.Instant(offset: .seconds(1))
         let later = start.advanced(by: .milliseconds(500))
         #expect(start < later)
@@ -207,7 +207,7 @@ struct ManualClockTests {
         #expect(later.duration(to: start) == .milliseconds(-500))
     }
 
-    @Test func steppedAdvancesRunEveryIterationOfASleepLoop() async throws {
+    @Test func `a stepped advance runs every loop iteration and times out when no sleeper is left`() async throws {
         let clock = ManualClock()
         let ticks = TestValueBox(0)
         let poller = Task {

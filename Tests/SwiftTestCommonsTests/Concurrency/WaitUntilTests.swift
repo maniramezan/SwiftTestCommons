@@ -4,7 +4,7 @@ import Testing
 @testable import SwiftTestCommons
 
 struct WaitUntilTests {
-    @Test func timeoutIncludesLastObservation() async {
+    @Test func `a timeout carries the last observation`() async {
         let timeout = await #expect(throws: ObservationTimeout<Int>.self) {
             try await waitUntil(timeout: .zero, operation: { 42 }, matching: { $0 == 0 })
         }
@@ -17,7 +17,7 @@ struct WaitUntilTests {
     }
 
     @MainActor
-    @Test func closuresCanReadNonSendableStateInTheCallersIsolation() async throws {
+    @Test func `closures can read non-sendable state in the caller's isolation`() async throws {
         let model = Model()
         Task { @MainActor in model.count = 3 }
         let count = try await waitUntil(timeout: .seconds(5), pollInterval: .milliseconds(1)) {
@@ -29,7 +29,7 @@ struct WaitUntilTests {
         try await waitUntil(timeout: .seconds(5)) { model.count == 3 }
     }
 
-    @Test func observationsBackOffUpToThePollInterval() async {
+    @Test func `delays double up to the poll interval and the last observation lands on the deadline`() async {
         let clock = ImmediateClock()
         let offsets = TestValueBox<[Duration]>([])
         let timeout = await #expect(throws: ObservationTimeout<Int>.self) {
@@ -48,7 +48,7 @@ struct WaitUntilTests {
         #expect(timeout?.lastObservation == 9)
     }
 
-    @Test func aPollIntervalBelowTheFirstDelayIsTheOnlyDelay() async {
+    @Test func `a poll interval shorter than the first delay is used for every delay`() async {
         let clock = ImmediateClock()
         let offsets = TestValueBox<[Duration]>([])
         await #expect(throws: ObservationTimeout<Bool>.self) {
@@ -62,7 +62,7 @@ struct WaitUntilTests {
         #expect(offsets.get() == [0, 500, 1000, 1500].map(Duration.microseconds))
     }
 
-    @Test func aLaterObservationCanMatch() async throws {
+    @Test func `the wait returns the first later observation that matches`() async throws {
         let clock = ImmediateClock()
         let reads = TestValueBox(0)
         let value = try await waitUntil(
@@ -78,7 +78,7 @@ struct WaitUntilTests {
         #expect(clock.now.offset == .milliseconds(7))
     }
 
-    @Test func operationErrorsPropagateUnchanged() async {
+    @Test func `errors thrown by the operation or condition propagate unchanged`() async {
         await #expect(throws: TestError("read")) {
             try await waitUntil(timeout: .seconds(5)) {
                 throw TestError("read")
@@ -91,7 +91,7 @@ struct WaitUntilTests {
         }
     }
 
-    @Test func cancellationEndsAPendingWait() async throws {
+    @Test func `cancelling the task ends a wait that is between observations`() async throws {
         let clock = ManualClock()
         let waiting = Task {
             try await waitUntil(
@@ -104,7 +104,7 @@ struct WaitUntilTests {
         #expect(clock.sleeperCount == 0)
     }
 
-    @Test func anAlreadyCancelledWaitMakesNoObservation() async {
+    @Test func `a wait in a cancelled task throws without making an observation`() async {
         let reads = TestValueBox(0)
         let waiting = Task {
             withUnsafeCurrentTask { $0?.cancel() }
@@ -117,7 +117,7 @@ struct WaitUntilTests {
         #expect(reads.get() == 0)
     }
 
-    @Test func cancellationDuringTheOperationWinsOverAMatch() async {
+    @Test func `cancellation during the operation throws even when the condition holds`() async {
         let waiting = Task {
             try await waitUntil(timeout: .seconds(60)) {
                 withUnsafeCurrentTask { $0?.cancel() }
@@ -127,7 +127,7 @@ struct WaitUntilTests {
         await #expect(throws: CancellationError.self) { try await waiting.value }
     }
 
-    @Test func theBooleanShorthandReportsTheFalseCondition() async throws {
+    @Test func `the Boolean form returns when true and times out with false otherwise`() async throws {
         try await waitUntil(timeout: .zero) { true }
         let timeout = await #expect(throws: ObservationTimeout<Bool>.self) {
             try await waitUntil(timeout: .zero) { false }

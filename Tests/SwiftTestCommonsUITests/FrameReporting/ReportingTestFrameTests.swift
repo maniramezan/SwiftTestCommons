@@ -21,7 +21,7 @@
 
             private let size = CGSize(width: 60, height: 40)
 
-            @Test func framesAreMeasuredFromTheTopLeftCorner() throws {
+            @Test func `frames are measured from the top left corner of the hosted view`() throws {
                 let stack = VStack(spacing: 0) {
                     Color.red.frame(height: 10).reportingTestFrame("top")
                     Color.blue.frame(height: 30).reportingTestFrame("bottom")
@@ -35,7 +35,7 @@
             }
 
             @Test(arguments: [LayoutDirection.leftToRight, .rightToLeft])
-            func horizontalPositionsArePhysical(direction: LayoutDirection) throws {
+            func `horizontal positions are physical in both layout directions`(direction: LayoutDirection) throws {
                 let frames = try withHostedView(
                     Row(), size: size, appearance: RenderAppearance(layoutDirection: direction)
                 ) {
@@ -47,7 +47,7 @@
                 #expect((first.minX < second.minX) == (direction == .leftToRight))
             }
 
-            @Test func removedViewsStopReporting() throws {
+            @Test func `a view removed from the content stops reporting its frame`() throws {
                 let hosted = HostedView(Row(), size: size)
                 defer { hosted.close() }
                 #expect(try hosted.reportedFrames().count == 2)
@@ -56,7 +56,7 @@
                 #expect(try hosted.reportedFrames().keys.map { $0 } == ["first"])
             }
 
-            @Test func theLaterOfTwoViewsWithOneIdentifierWins() throws {
+            @Test func `the later of two views with the same identifier wins`() throws {
                 let stack = VStack(spacing: 0) {
                     Color.red.frame(height: 10).reportingTestFrame("same")
                     Color.blue.frame(height: 30).reportingTestFrame("same")
@@ -65,7 +65,7 @@
                 #expect(frames == ["same": CGRect(x: 0, y: 10, width: 60, height: 30)])
             }
 
-            @Test func reportingChangesNoPixels() throws {
+            @Test func `reporting a frame changes no pixels, and unmarked content reports nothing`() throws {
                 let plain = try ViewRendering.renderedFrame(rendering: Text("Ready"), size: size)
                 let reporting = try ViewRendering.renderedFrame(
                     rendering: Text("Ready").reportingTestFrame("text"), size: size)

@@ -14,7 +14,7 @@ private struct FixturePreferences {
     var mode: FixtureMode
 }
 
-@Test func generatedPreferencesPersistAndRemoveInAnIsolatedSuite() throws {
+@Test func `generated preferences persist in a temporary suite and return to defaults when removed`() throws {
     try withTemporaryUserDefaults { suite in
         var first = FixturePreferences(userDefaults: suite.defaults)
         #expect(first.count == 7)
@@ -36,7 +36,7 @@ private struct FixturePreferences {
     }
 }
 
-@Test func generatedStoresDoNotSharePreferences() throws {
+@Test func `generated stores in separate suites do not share values`() throws {
     try withTemporaryUserDefaults { first in
         try withTemporaryUserDefaults { second in
             var store = FixturePreferences(userDefaults: first.defaults)
@@ -46,7 +46,7 @@ private struct FixturePreferences {
     }
 }
 
-@Test func generatedStoresReadSeededPreferences() throws {
+@Test func `generated stores read seeded values, which are cleared afterward`() throws {
     let values: [String: any Sendable] = ["count": 21, "optionalName": "seeded"]
     let suiteName = try withTemporaryUserDefaults(values: values) { suite in
         let store = FixturePreferences(userDefaults: suite.defaults)

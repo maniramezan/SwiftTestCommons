@@ -3,7 +3,7 @@ import Testing
 import SwiftTestCommons
 
 struct AsyncGateTests {
-    @Test func gateSupportsMultipleWaitersAndEarlyOpening() async throws {
+    @Test func `opening releases the remaining waiters and lets later waits pass`() async throws {
         let gate = AsyncGate()
         #expect(!gate.isOpen)
         let first = Task { try await gate.wait() }
@@ -20,7 +20,7 @@ struct AsyncGateTests {
         #expect(gate.waiterCount == 0)
     }
 
-    @Test func openingResumesWaitersInTheOrderTheyArrived() async throws {
+    @Test func `opening resumes waiters in the order they arrived`() async throws {
         let gate = AsyncGate()
         let executor = SerialTaskExecutor()
         let resumed = CallRecorder<Int>()
@@ -38,7 +38,7 @@ struct AsyncGateTests {
         #expect(resumed.calls == Array(0..<8))
     }
 
-    @Test func alreadyCancelledGateWaitDoesNotLeak() async {
+    @Test func `a wait in a cancelled task throws and leaves no waiter behind`() async {
         let gate = AsyncGate()
         let task = Task {
             withUnsafeCurrentTask { $0?.cancel() }
@@ -48,7 +48,7 @@ struct AsyncGateTests {
         #expect(gate.waiterCount == 0)
     }
 
-    @Test func cancellationThatArrivesWithTheOpeningStillThrows() async {
+    @Test func `a cancelled wait throws even when the gate is already open`() async {
         let gate = AsyncGate()
         gate.open()
         let task = Task {
@@ -59,7 +59,7 @@ struct AsyncGateTests {
         await #expect(throws: CancellationError.self) { try await task.value }
     }
 
-    @Test func waitingForWaitersWakesWhenTheyArrive() async throws {
+    @Test func `waiting for waiters returns once enough have arrived`() async throws {
         let gate = AsyncGate()
         try await gate.waitForWaiters(0, timeout: .zero)
         let watching = Task { try await gate.waitForWaiters(3, timeout: .seconds(30)) }
@@ -70,7 +70,7 @@ struct AsyncGateTests {
         for waiter in waiters { try await waiter.value }
     }
 
-    @Test func waitingForMissingWaitersTimesOutWithTheLastCount() async throws {
+    @Test func `waiting for missing waiters times out with the last count`() async throws {
         let gate = AsyncGate()
         let waiter = Task { try await gate.wait() }
         try await gate.waitForWaiters(1)
@@ -82,7 +82,7 @@ struct AsyncGateTests {
         try await waiter.value
     }
 
-    @Test func aWaiterCountWaitSeesWaitersLeave() async throws {
+    @Test func `a cancelled waiter no longer counts when waiting for waiters`() async throws {
         let gate = AsyncGate()
         let leaving = Task { try await gate.wait() }
         try await gate.waitForWaiters(1)
