@@ -1,9 +1,17 @@
 import Foundation
 import Testing
 
-@testable import SwiftTestCommons
+import SwiftTestCommons
 
 struct ExpectStableTests {
+    @Test func `the Boolean overload measures time on the supplied clock`() async throws {
+        let clock = ImmediateClock()
+        try await expectStable(on: clock, for: .milliseconds(7)) {
+            clock.now.offset <= .milliseconds(7)
+        }
+        #expect(clock.now.offset == .milliseconds(7))
+    }
+
     @Test func `state that keeps matching is observed until the duration ends`() async throws {
         let clock = ImmediateClock()
         let offsets = TestValueBox<[Duration]>([])

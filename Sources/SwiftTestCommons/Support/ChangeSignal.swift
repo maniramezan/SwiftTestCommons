@@ -62,13 +62,13 @@ final class ChangeSignal: Sendable {
             try Task.checkCancellation()
             let observed = generation
             let value = try await operation()
+            try Task.checkCancellation()
             if predicate(value) { return value }
             let remaining = clock.now.duration(to: deadline)
-            guard remaining > .zero, try await wait(since: observed, timeout: remaining) else {
-                let last = try await operation()
-                if predicate(last) { return last }
-                throw ObservationTimeout(lastObservation: last)
+            guard remaining > .zero else {
+                throw ObservationTimeout(lastObservation: value)
             }
+            _ = try await wait(since: observed, timeout: remaining)
         }
     }
 

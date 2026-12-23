@@ -62,6 +62,7 @@ release can contain breaking changes, so pin with `.upToNextMinor(from:)` rather
 
 - Use `waitUntil` when a condition should eventually become true. Use `expectStable` when each
   observation must satisfy the condition for the entire interval. Polling can miss brief changes.
+  Both helpers accept an optional `on:` argument to [drive observations with a test clock](Sources/SwiftTestCommons/SwiftTestCommons.docc/ObservingAsynchronousState.md#drive-observations-with-a-test-clock).
 - Use `ImmediateClock` to skip delays. Use `ManualClock` to assert what happens before and after a deadline.
 - Prefer `withTemporaryDirectory`, `withTemporaryUserDefaults`, `withStubbedURLSession`, and
   `withHostedView` when a single test owns the resource. Keep an explicit handle when the resource

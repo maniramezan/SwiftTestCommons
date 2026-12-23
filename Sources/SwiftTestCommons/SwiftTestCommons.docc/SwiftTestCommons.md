@@ -92,10 +92,14 @@ A wait ends as soon as its condition holds, so a generous timeout costs nothing 
 
 - ``AsyncGate``
 - ``waitUntil(timeout:pollInterval:isolation:_:)``
+- ``waitUntil(on:timeout:pollInterval:isolation:_:)``
 - ``waitUntil(timeout:pollInterval:isolation:operation:matching:)``
+- ``waitUntil(on:timeout:pollInterval:isolation:operation:matching:)``
 - ``ObservationTimeout``
 - ``expectStable(for:pollInterval:isolation:_:)``
+- ``expectStable(on:for:pollInterval:isolation:_:)``
 - ``expectStable(for:pollInterval:isolation:operation:matching:)``
+- ``expectStable(on:for:pollInterval:isolation:operation:matching:)``
 - ``StabilityViolation``
 - ``observeStream(_:maxCount:timeout:until:)``
 - ``StreamObservation``

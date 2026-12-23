@@ -1,9 +1,17 @@
 import Foundation
 import Testing
 
-@testable import SwiftTestCommons
+import SwiftTestCommons
 
 struct WaitUntilTests {
+    @Test func `the Boolean overload measures time on the supplied clock`() async throws {
+        let clock = ImmediateClock()
+        try await waitUntil(on: clock, timeout: .milliseconds(7)) {
+            clock.now.offset >= .milliseconds(7)
+        }
+        #expect(clock.now.offset == .milliseconds(7))
+    }
+
     @Test func `a timeout carries the last observation`() async {
         let timeout = await #expect(throws: ObservationTimeout<Int>.self) {
             try await waitUntil(timeout: .zero, operation: { 42 }, matching: { $0 == 0 })
