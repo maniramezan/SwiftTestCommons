@@ -10,6 +10,10 @@ Upgrading from an earlier release? See [Migrating between releases](Sources/Swif
 | `SwiftTestCommonsUI` | SwiftUI with AppKit or UIKit | Test targets that render views |
 | `SwiftTestCommonsXCUI` | XCTest | UI test targets only |
 
+## AI integration
+
+For work in a consuming app, use the [SwiftTestCommons integration skill](skills/swifttestcommons/SKILL.md) to select test products and isolate asynchronous fixtures. To install it locally, copy `skills/swifttestcommons` into your agent’s skills directory.
+
 ## Requirements
 
 The package needs a Swift 6.2 toolchain or later and builds in Swift 6 language mode. Your own targets

@@ -54,3 +54,7 @@
   error construction, or meaningful work. This is a review guideline, not a strict lint rule.
   Use Apple’s official `swift format` tool.
 - Conventional Commits. Never add a `Co-Authored-By` trailer. Never add a `CHANGELOG.md`.
+
+## Consumer guidance
+
+For work in a consuming app, use the [SwiftTestCommons integration skill](skills/swifttestcommons/SKILL.md) to select test products and isolate asynchronous fixtures.
