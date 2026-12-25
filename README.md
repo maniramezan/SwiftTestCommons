@@ -22,8 +22,8 @@ may use another language mode. CI builds it with Xcode 26.6, and with Swift 6.2 
 | Platform | Minimum | `SwiftTestCommons` | `SwiftTestCommonsUI` | `SwiftTestCommonsXCUI` |
 |---|---|---|---|---|
 | iOS, iPadOS | 18 | ✓ | Offscreen and hosted | ✓ |
-| Mac Catalyst | 18 | ✓ | Offscreen and hosted | ✓, except device orientation, backgrounding, and system prompt presets |
-| macOS | 15 | ✓ | Offscreen and hosted | ✓, except the software keyboard, device orientation, Dynamic Type, and other helpers for iOS features |
+| Mac Catalyst | 18 | ✓ | Offscreen and hosted | ✓, except device orientation, backgrounding, on-screen waits, and system prompt presets |
+| macOS | 15 | ✓ | Offscreen and hosted | ✓, except the software keyboard, device orientation, on-screen waits, Dynamic Type, and other helpers for iOS features |
 | visionOS | 2 | ✓ | Offscreen and hosted | ✓, except device orientation, picker wheels, the scroll wheel, and system prompt presets |
 | tvOS | 18 | ✓ | Offscreen and hosted | Waits, assertions, launch configuration, and focus movement; no touch gestures |
 | watchOS | 11 | ✓ | Offscreen only | Builds, but no test here runs it; no text entry |
@@ -187,7 +187,7 @@ final class CheckoutUITests: XCTestCase {
 
 | Task | Main API | Guide |
 |---|---|---|
-| Wait for state, labels, counts, and selected counts | `wait(for:)`, `waitToBeHittable`, `waitForCount`, `waitForSelectedCount` | [Waiting for element state](Sources/SwiftTestCommonsXCUI/SwiftTestCommonsXCUI.docc/WaitingForElementState.md) |
+| Wait for state, position, labels, counts, and selected counts | `wait(for:)`, `waitToBeHittable`, `waitToBeOnScreen`, `waitForCount`, `waitForSelectedCount` | [Waiting for element state](Sources/SwiftTestCommonsXCUI/SwiftTestCommonsXCUI.docc/WaitingForElementState.md) |
 | Answer system sheets and permission alerts | `SystemPrompt`, `answering:` | [Answering system prompts](Sources/SwiftTestCommonsXCUI/SwiftTestCommonsXCUI.docc/AnsweringSystemPrompts.md) |
 | Scroll until an element is reachable | `scrollToHittable`, `scrollToEdge`, `pullToRefresh` | [Scrolling to elements](Sources/SwiftTestCommonsXCUI/SwiftTestCommonsXCUI.docc/ScrollingToElements.md) |
 | Type text, and show or dismiss the keyboard | `replaceText`, `replaceSecureText`, `waitForKeyboard`, `dismissKeyboard` | [Entering text](Sources/SwiftTestCommonsXCUI/SwiftTestCommonsXCUI.docc/EnteringText.md) |
@@ -214,7 +214,7 @@ swift test --package-path Integrations/ConsumerTests
 
 `Integrations/UITestHost` is a small iOS app that exercises `SwiftTestCommonsXCUI` against real SwiftUI
 screens: delayed state, lazy lists, a split layout, a carousel, text fields, showing and dismissing the
-software keyboard, match and selected counts, controls, system prompts, and forced right-to-left layout.
+software keyboard, match and selected counts, elements on and off screen, controls, system prompts, and forced right-to-left layout.
 Its `UITestHostUnitTests` target runs the `SwiftTestCommonsUI` hosted rendering tests, which need a host app.
 CI runs both on two simulators. The project is generated from `project.yml` with
 [XcodeGen](https://github.com/yonaskolb/XcodeGen) and checked in, so running it needs only Xcode:

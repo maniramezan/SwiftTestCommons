@@ -10,6 +10,7 @@ struct FixtureScreen: View {
         case "carousel": CarouselScreen()
         case "states": StatesScreen()
         case "selection": SelectionScreen()
+        case "on-screen": OnScreenScreen()
         case "motion": MotionScreen()
         case "controls": ControlsScreen()
         case "text": TextScreen()

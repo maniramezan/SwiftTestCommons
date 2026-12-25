@@ -26,7 +26,7 @@
             named name: String = "Any element", file: StaticString = #filePath, line: UInt = #line
         ) -> XCUIElement? {
             var found: XCUIElement?
-            _ = waitAnswering(prompts, timeout: timeout, lookFirst: lookFirst, defaultApp: nil) { slice in
+            _ = waitAnswering(prompts, timeout: timeout, lookFirst: lookFirst, defaultApp: condition.app) { slice in
                 poll(timeout: slice) {
                     found = elements.first { condition.holds(ElementLook($0)) }
                     return found != nil

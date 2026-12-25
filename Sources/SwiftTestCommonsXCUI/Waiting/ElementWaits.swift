@@ -26,10 +26,12 @@
             answering prompts: [SystemPrompt] = [], lookFirst: Bool = false,
             named name: String = "Element", file: StaticString = #filePath, line: UInt = #line
         ) -> Bool {
-            if satisfies(condition, within: timeout, answering: prompts, lookFirst: lookFirst) { return true }
-            XCTFail(
-                "\(unmetMessage(name: name, condition: condition, timeout: timeout))\n\(debugDescription)",
-                file: file, line: line)
+            var reason: String?
+            let met = satisfies(
+                condition, within: timeout, answering: prompts, lookFirst: lookFirst, unmetReason: &reason)
+            if met { return true }
+            let message = unmetMessage(name: name, condition: condition, timeout: timeout, reason: reason)
+            XCTFail("\(message)\n\(debugDescription)", file: file, line: line)
             return false
         }
 
@@ -50,8 +52,23 @@
             _ condition: ElementCondition, within timeout: Duration,
             answering prompts: [SystemPrompt] = [], lookFirst: Bool = false
         ) -> Bool {
-            waitAnswering(prompts, timeout: timeout, lookFirst: lookFirst, defaultApp: nil) { slice in
-                poll(timeout: slice) { condition.holds(ElementLook(self)) }
+            var reason: String?
+            return satisfies(
+                condition, within: timeout, answering: prompts, lookFirst: lookFirst, unmetReason: &reason)
+        }
+
+        /// The wait behind the public ones, which also gives the reason the last look found, if any.
+        private func satisfies(
+            _ condition: ElementCondition, within timeout: Duration, answering prompts: [SystemPrompt],
+            lookFirst: Bool, unmetReason: inout String?
+        ) -> Bool {
+            waitAnswering(prompts, timeout: timeout, lookFirst: lookFirst, defaultApp: condition.app) { slice in
+                poll(timeout: slice) {
+                    let look = ElementLook(self)
+                    let met = condition.holds(look)
+                    unmetReason = look.unmetReason
+                    return met
+                }
             }
         }
 
@@ -126,6 +143,47 @@
         ) -> Bool {
             wait(
                 for: .hittable, timeout: timeout, answering: prompts, lookFirst: lookFirst,
+                named: name, file: file, line: line)
+        }
+
+        /// Waits until this element is visible by its position: part of its frame is inside the app's
+        /// frame and inside every container that holds it, up to its window.
+        ///
+        /// Being covered or not hittable does not matter, so this also works for a plain container
+        /// that is never hittable. An element that is missing, has no size, lies off screen, or is
+        /// scrolled out of a container is not on screen. The exception to covering is a modal sheet:
+        /// XCTest leaves the screen behind it out of the app's snapshot, so elements there are not on
+        /// screen. ``ElementCondition/onScreen(in:)`` says how the element is found. Use
+        /// ``waitToBeHittable(timeout:answering:lookFirst:named:file:line:)`` before a tap. To ask
+        /// without failing, pass ``ElementCondition/onScreen(in:)`` to
+        /// ``satisfies(_:within:answering:lookFirst:)``.
+        ///
+        /// A failure says what the last look found, such as the frames of the element and of the
+        /// container that cuts it off.
+        ///
+        /// Available on iOS, tvOS, visionOS, and watchOS.
+        ///
+        /// - Parameters:
+        ///   - app: The app that shows the element, also searched for `prompts`. With `nil`, the UI
+        ///     test target's Target Application.
+        ///   - timeout: The nonnegative time to wait.
+        ///   - prompts: System prompts to answer while the wait is unmet; see <doc:AnsweringSystemPrompts>.
+        ///     Answering one restarts the timeout, once.
+        ///   - lookFirst: Whether to answer a prompt already up before the first look.
+        ///   - name: A name for the element, used in the failure message.
+        ///   - file: The file to report a failure in. Defaults to the caller's.
+        ///   - line: The line to report a failure at. Defaults to the caller's.
+        /// - Returns: Whether the condition held in time. A false result has already failed the test.
+        @available(macOS, unavailable, message: "A Mac app's windows have no one screen frame to be inside.")
+        @available(macCatalyst, unavailable, message: "A Mac app's windows have no one screen frame to be inside.")
+        @discardableResult
+        public func waitToBeOnScreen(
+            in app: XCUIApplication? = nil, timeout: Duration,
+            answering prompts: [SystemPrompt] = [], lookFirst: Bool = false,
+            named name: String = "Element", file: StaticString = #filePath, line: UInt = #line
+        ) -> Bool {
+            wait(
+                for: .onScreen(in: app), timeout: timeout, answering: prompts, lookFirst: lookFirst,
                 named: name, file: file, line: line)
         }
 
@@ -254,8 +312,11 @@
         }
     }
 
-    /// The first line of a failed wait's message.
-    func unmetMessage(name: String, condition: ElementCondition, timeout: Duration) -> String {
-        "\(name) did not satisfy '\(condition)' within \(timeout)."
+    /// The start of a failed wait's message: what was not met, then the last look's reason, if any.
+    func unmetMessage(
+        name: String, condition: ElementCondition, timeout: Duration, reason: String? = nil
+    ) -> String {
+        let summary = "\(name) did not satisfy '\(condition)' within \(timeout)."
+        return reason.map { "\(summary)\n\($0)" } ?? summary
     }
 #endif

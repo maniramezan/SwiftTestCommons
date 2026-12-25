@@ -11,6 +11,7 @@ Waits, interactions, and scrolling for one element.
 - ``waitToExist(timeout:answering:lookFirst:named:file:line:)``
 - ``waitToDisappear(timeout:answering:lookFirst:named:file:line:)``
 - ``waitToBeHittable(timeout:answering:lookFirst:named:file:line:)``
+- ``waitToBeOnScreen(in:timeout:answering:lookFirst:named:file:line:)``
 - ``waitToBeEnabled(timeout:answering:lookFirst:named:file:line:)``
 - ``waitToBeSelected(timeout:answering:lookFirst:named:file:line:)``
 - ``waitToBeFocused(timeout:answering:lookFirst:named:file:line:)``

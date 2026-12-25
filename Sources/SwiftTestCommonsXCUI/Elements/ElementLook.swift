@@ -10,14 +10,18 @@
     @MainActor
     final class ElementLook {
         private let readExists: () -> Bool
-        private let readSnapshot: () -> (any XCUIElementSnapshot)?
+        private let readSnapshot: () throws -> (any XCUIElementSnapshot)?
         private let readHittable: () -> Bool
         private var knownExists: Bool?
         private var knownSnapshot: (any XCUIElementSnapshot)??
         private var knownHittable: Bool?
+        private var snapshotError: (any Error)?
+
+        /// Why a condition that explains itself did not hold at this look, for the failure message.
+        var unmetReason: String?
 
         init(
-            exists: @escaping () -> Bool, snapshot: @escaping () -> (any XCUIElementSnapshot)?,
+            exists: @escaping () -> Bool, snapshot: @escaping () throws -> (any XCUIElementSnapshot)?,
             isHittable: @escaping () -> Bool
         ) {
             readExists = exists
@@ -27,7 +31,7 @@
 
         convenience init(_ element: XCUIElement) {
             self.init(
-                exists: { element.exists }, snapshot: { try? element.snapshot() },
+                exists: { element.exists }, snapshot: { try element.snapshot() },
                 isHittable: { element.isHittable })
         }
 
@@ -42,7 +46,12 @@
         /// The element's attributes and subtree, or nil when it is missing.
         var snapshot: (any XCUIElementSnapshot)? {
             if let knownSnapshot { return knownSnapshot }
-            let snapshot = readSnapshot()
+            var snapshot: (any XCUIElementSnapshot)?
+            do {
+                snapshot = try readSnapshot()
+            } catch {
+                snapshotError = error
+            }
             knownSnapshot = .some(snapshot)
             return snapshot
         }
@@ -58,6 +67,42 @@
             let hittable = isHittableElement(frame: snapshot?.frame, isHittable: readHittable)
             knownHittable = hittable
             return hittable
+        }
+
+        /// Whether part of the element lies inside the app's frame and every container that holds
+        /// it, with the reason in ``unmetReason`` when not.
+        ///
+        /// `readApp` is asked for the app's snapshot only when the element's own frame is usable.
+        func isOnScreen(readApp: () throws -> any XCUIElementSnapshot) -> Bool {
+            let reason = offScreenReason(readApp: readApp)
+            if let reason { unmetReason = reason.description }
+            return reason == nil
+        }
+
+        private func offScreenReason(readApp: () throws -> any XCUIElementSnapshot) -> OffScreenReason? {
+            guard let snapshot else {
+                return .unreadableElement(error: snapshotError?.localizedDescription ?? "No element matches.")
+            }
+            guard FrameGeometry.isUsable(snapshot.frame) else { return .noArea(snapshot.frame) }
+            let app: any XCUIElementSnapshot
+            do {
+                app = try readApp()
+            } catch {
+                return .unreadableApp(error: error.localizedDescription)
+            }
+            switch ScreenPresence(of: snapshot, in: app) {
+            case .onScreen: return nil
+            case .offScreen(let reason): return reason
+            case .notHeld: return isStillHittable(within: app.frame) ? nil : .notHeld
+            }
+        }
+
+        /// Whether the element is hittable within `viewport`, by a frame read again just before asking.
+        ///
+        /// Reading the app takes long enough for the element to leave, and asking a missing element
+        /// for hittability records a test failure.
+        private func isStillHittable(within viewport: CGRect) -> Bool {
+            isHittableElement(frame: (try? readSnapshot())?.frame, within: viewport, isHittable: readHittable)
         }
     }
 
