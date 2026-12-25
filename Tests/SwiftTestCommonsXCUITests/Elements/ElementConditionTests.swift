@@ -93,6 +93,18 @@
             #expect(twoChildren.description == "has two children")
         }
 
+        @Test func `an alternative that did not hold leaves no reason once another one has`() {
+            let unmet = ElementCondition("explains itself") { look in
+                look.unmetReason = "Why not."
+                return false
+            }
+            let look = ElementLook(FakeSnapshot())
+            #expect(ElementCondition.any([unmet, .enabled]).holds(look))
+            #expect(look.unmetReason == nil)
+            #expect(!ElementCondition.any([unmet, .selected]).holds(look))
+            #expect(look.unmetReason == "Why not.")
+        }
+
         @Test func `combinations follow their parts`() {
             let look = ElementLook(FakeSnapshot { $0.isSelected = true })
             #expect(ElementCondition.all([.enabled, .selected]).holds(look))
@@ -102,6 +114,31 @@
             #expect(ElementCondition.all([]).holds(look))
             #expect(!ElementCondition.any([]).holds(look))
             #expect(!ElementCondition.selected.negated.holds(look))
+        }
+
+        @Test func `the on screen condition explains an unmet look only`() {
+            let inside = FakeSnapshot { $0.identifier = "row" }
+            let app = FakeSnapshot {
+                $0.elementType = .application
+                $0.frame = CGRect(x: 0, y: 0, width: 400, height: 800)
+                $0.children = [inside]
+            }
+            let onScreen = ElementCondition.onScreen(app: nil) { app }
+            #expect(onScreen.description == "is on screen")
+            let met = ElementLook(inside)
+            #expect(onScreen.holds(met))
+            #expect(met.unmetReason == nil)
+            let unmet = ElementLook(nil)
+            #expect(!ElementCondition.all([onScreen, .enabled]).holds(unmet))
+            #expect(unmet.unmetReason == "Its snapshot could not be read: No element matches.")
+        }
+
+        @Test func `a negated condition does not explain why its opposite failed`() {
+            let onScreen = ElementCondition.onScreen(app: nil) { FakeSnapshot() }
+            let look = ElementLook(nil)
+            #expect(onScreen.negated.holds(look))
+            #expect(!ElementCondition.all([onScreen.negated, .enabled]).holds(look))
+            #expect(look.unmetReason == nil)
         }
 
         @Test(arguments: [

@@ -30,6 +30,9 @@
     /// - ``focused``
     /// - ``unfocused``
     ///
+    /// ### Position
+    /// - ``onScreen(in:)``
+    ///
     /// ### Text
     /// - ``label(_:)``
     /// - ``value(_:)``
@@ -53,8 +56,15 @@
 
         let holds: @MainActor @Sendable (ElementLook) -> Bool
 
-        init(_ description: String, holds: @escaping @MainActor @Sendable (ElementLook) -> Bool) {
+        /// The app the condition was given, where a wait looks for system prompts, or nil.
+        let app: XCUIApplication?
+
+        init(
+            _ description: String, app: XCUIApplication? = nil,
+            holds: @escaping @MainActor @Sendable (ElementLook) -> Bool
+        ) {
             self.description = description
+            self.app = app
             self.holds = holds
         }
 
@@ -105,6 +115,43 @@
 
         /// The element exists and does not have focus.
         public static let unfocused = attributes("lacks focus") { !hasFocus($0) }
+
+        /// The element exists and is visible by its position: part of its frame is inside the app's
+        /// frame and inside every container that holds it, up to its window.
+        ///
+        /// Only frames decide, so an element that is covered still counts, and so does a plain
+        /// container that is never hittable. An element that is missing, has no size, lies off
+        /// screen, or is scrolled out of any container does not, even when that container would draw
+        /// it outside its own frame. Touching an edge is not being inside.
+        ///
+        /// A look snapshots the element and the app, and finds the element among the app's nodes by
+        /// type, identifier, and label. Only a node that also has the element's frame counts, so a
+        /// look-alike elsewhere is never taken for it. An element that moves between the two
+        /// snapshots is not on screen until it settles, and one that never stops moving does not
+        /// become so. A look-alike with exactly the same frame cannot be told apart. A query element
+        /// that matches several elements is unmet.
+        ///
+        /// An element that the app's snapshot leaves out counts only when it is hittable within the
+        /// app's frame. That lets the button of a system alert count, while an element behind a
+        /// modal sheet does not, because XCTest leaves the screen behind the sheet out of the
+        /// snapshot.
+        ///
+        /// Available on iOS, tvOS, visionOS, and watchOS.
+        /// - Parameter app: The app that shows the element, also searched for system prompts. With
+        ///   `nil`, the UI test target's Target Application.
+        /// - Returns: The condition.
+        @available(macOS, unavailable, message: "A Mac app's windows have no one screen frame to be inside.")
+        @available(macCatalyst, unavailable, message: "A Mac app's windows have no one screen frame to be inside.")
+        public static func onScreen(in app: XCUIApplication? = nil) -> ElementCondition {
+            onScreen(app: app) { try (app ?? XCUIApplication()).snapshot() }
+        }
+
+        /// The condition behind ``onScreen(in:)``, with the reading of the app's snapshot injected.
+        static func onScreen(
+            app: XCUIApplication?, readApp: @escaping @MainActor @Sendable () throws -> any XCUIElementSnapshot
+        ) -> ElementCondition {
+            ElementCondition("is on screen", app: app) { $0.isOnScreen(readApp: readApp) }
+        }
 
         /// The element exists and its label satisfies `match`.
         /// - Parameter match: How the label is compared.
@@ -166,7 +213,10 @@
         /// - Parameter conditions: The conditions to combine.
         /// - Returns: The condition.
         public static func all(_ conditions: [ElementCondition]) -> ElementCondition {
-            ElementCondition(combinedDescription(conditions, joiner: "and", empty: "is anything")) { look in
+            ElementCondition(
+                combinedDescription(conditions, joiner: "and", empty: "is anything"),
+                app: conditions.lazy.compactMap(\.app).first
+            ) { look in
                 conditions.allSatisfy { $0.holds(look) }
             }
         }
@@ -177,15 +227,27 @@
         /// - Parameter conditions: The conditions to choose from.
         /// - Returns: The condition.
         public static func any(_ conditions: [ElementCondition]) -> ElementCondition {
-            ElementCondition(combinedDescription(conditions, joiner: "or", empty: "is nothing")) { look in
-                conditions.contains { $0.holds(look) }
+            ElementCondition(
+                combinedDescription(conditions, joiner: "or", empty: "is nothing"),
+                app: conditions.lazy.compactMap(\.app).first
+            ) { look in
+                let reason = look.unmetReason
+                let met = conditions.contains { $0.holds(look) }
+                // An alternative that did not hold says nothing once another one has.
+                if met { look.unmetReason = reason }
+                return met
             }
         }
 
         /// The opposite of this condition, which also holds while the element is missing.
         public var negated: ElementCondition {
             let holds = holds
-            return ElementCondition("not (\(description))") { !holds($0) }
+            return ElementCondition("not (\(description))", app: app) { look in
+                // Why the opposite did not hold says nothing about this condition.
+                let reason = look.unmetReason
+                defer { look.unmetReason = reason }
+                return !holds(look)
+            }
         }
 
         private static func combinedDescription(

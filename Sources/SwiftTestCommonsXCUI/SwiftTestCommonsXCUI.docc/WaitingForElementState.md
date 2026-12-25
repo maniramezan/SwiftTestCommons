@@ -61,6 +61,33 @@ func dismissBannerIfShown(in app: XCUIApplication) {
 }
 ```
 
+### Wait for something to come on screen
+
+``XCUIAutomation/XCUIElement/waitToBeOnScreen(in:timeout:answering:lookFirst:named:file:line:)`` waits until part of an
+element's frame is inside the app's frame and inside every container that holds it. Unlike hittability, it does not
+matter whether something covers the element, so it also works for a plain container that never takes a tap. An
+element scrolled out of its list is not on screen, even when its frame is still within the screen. A failure gives
+the frames that decided it.
+
+```swift
+import SwiftTestCommonsXCUI
+import XCTest
+
+@MainActor
+func checkSummaryIsShown(in app: XCUIApplication) {
+    app.otherElements["summary"].waitToBeOnScreen(in: app, timeout: .seconds(5), named: "Summary")
+    if app.staticTexts["tip"].satisfies(.onScreen(in: app), within: .seconds(1)) {
+        app.buttons["tip.close"].tapWhenHittable(timeout: .seconds(5), named: "Close tip")
+    }
+}
+```
+
+A modal sheet is an exception to covering: XCTest leaves the screen behind it out of the app's snapshot, so elements
+there are not on screen. The wait is not available on macOS or Mac Catalyst.
+
+The element is matched to the app's snapshot by its frame as well as its identity, so an element that is moving is not
+on screen until it settles.
+
 ### Wait for one of several screens
 
 ``XCUIAutomation/XCUIElement/waitForAny(_:toBe:timeout:answering:lookFirst:named:file:line:)`` returns whichever element got there first.

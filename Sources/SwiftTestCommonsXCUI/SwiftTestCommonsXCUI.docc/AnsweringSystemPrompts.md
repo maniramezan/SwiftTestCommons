@@ -82,4 +82,4 @@ func waitForEitherTab(in app: XCUIApplication) -> Bool {
 
 A wait on an element looks for prompts in `XCUIApplication()`, which needs the UI test target's Target
 Application. When the test launches an app by bundle identifier, name it with
-``SystemPrompt/appearing(in:)``.
+``SystemPrompt/appearing(in:)``. A wait for ``ElementCondition/onScreen(in:)`` looks in the app it is given.
