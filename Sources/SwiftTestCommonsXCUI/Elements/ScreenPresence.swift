@@ -13,9 +13,10 @@
 
         /// Finds `element` in `app` and measures what its containers leave of it.
         ///
-        /// A node looks like the element when its type, identifier, and label are the same. The
-        /// only such node is the element, even when it moved between the two snapshots. Of several,
-        /// only those with the element's frame count, so another element is never taken for it.
+        /// A node looks like the element when its type, identifier, and label are the same. Only
+        /// those that also have the element's frame count, even when a single node looks like it:
+        /// the element may be left out of the app's snapshot while a look-alike is in it. So an
+        /// element that moved between the two snapshots is not on screen until it settles.
         /// - Parameters:
         ///   - element: The element's own snapshot, with a usable frame.
         ///   - app: The snapshot of the application, which holds the element's containers.
@@ -28,13 +29,11 @@
                 else { return }
                 candidates.append(Candidate(frame: node.frame, containers: containers))
             }
-            if candidates.count > 1 {
-                let matches = candidates.count
-                candidates.removeAll { $0.frame != element.frame }
-                if candidates.isEmpty {
-                    self = .offScreen(.ambiguous(matches: matches, frame: element.frame))
-                    return
-                }
+            let matches = candidates.count
+            candidates.removeAll { $0.frame != element.frame }
+            if candidates.isEmpty, matches > 0 {
+                self = .offScreen(.frameMismatch(matches: matches, frame: element.frame))
+                return
             }
             let reasons = candidates.map { $0.offScreenReason(in: app.frame) }
             if reasons.contains(nil) {
@@ -73,7 +72,6 @@
             /// Containers are applied from the nearest out, so the one named is the first that leaves
             /// nothing of the node.
             func offScreenReason(in app: CGRect) -> OffScreenReason? {
-                guard FrameGeometry.isUsable(frame) else { return .noArea(frame) }
                 guard FrameGeometry.overlaps(frame, app) else { return .outsideApp(frame: frame, app: app) }
                 var shown = frame.intersection(app)
                 for container in containers.reversed() {

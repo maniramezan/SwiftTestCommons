@@ -99,10 +99,14 @@ final class OnScreenUITests: XCTestCase {
         let app = launchFixture("on-screen")
         XCTAssertTrue(app.buttons["show-sheet"].tapWhenHittable(timeout: .seconds(10)))
         XCTAssertTrue(app.staticTexts["sheet"].waitToBeOnScreen(in: app, timeout: .seconds(5), named: "Sheet"))
-        XCTAssertNoThrow(try app.staticTexts["row-0"].snapshot())
+        XCTAssertNoThrow(try app.staticTexts["row-1"].snapshot())
         assertOffScreen(
-            app.staticTexts["row-0"], in: app,
+            app.staticTexts["row-1"], in: app,
             saying: ["The app's snapshot does not hold it, and it is not hittable."])
+        // The sheet has a text that looks like the hidden first row, somewhere else.
+        let hidden = app.scrollViews["rows"].staticTexts["row-0"]
+        XCTAssertNoThrow(try hidden.snapshot())
+        assertOffScreen(hidden, in: app, saying: ["No matching element in the app's snapshot has its frame"])
     }
 
     @MainActor

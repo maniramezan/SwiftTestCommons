@@ -85,6 +85,9 @@ func checkSummaryIsShown(in app: XCUIApplication) {
 A modal sheet is an exception to covering: XCTest leaves the screen behind it out of the app's snapshot, so elements
 there are not on screen. The wait is not available on macOS or Mac Catalyst.
 
+The element is matched to the app's snapshot by its frame as well as its identity, so an element that is moving is not
+on screen until it settles.
+
 ### Wait for one of several screens
 
 ``XCUIAutomation/XCUIElement/waitForAny(_:toBe:timeout:answering:lookFirst:named:file:line:)`` returns whichever element got there first.

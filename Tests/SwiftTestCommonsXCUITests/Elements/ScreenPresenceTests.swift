@@ -119,14 +119,12 @@
                     == .offScreen(.cutOff(frame: row.frame, container: window)))
         }
 
-        @Test func `the only match is the element even after it moved`() {
-            let moved = row(y: 500)
-            #expect(ScreenPresence(of: row(y: 900), in: app(moved)) == .onScreen)
+        @Test(arguments: [500, 900] as [CGFloat])
+        func `the only match is not taken for the element at another frame`(y: CGFloat) {
+            let element = row(y: 100)
             #expect(
-                ScreenPresence(of: moved, in: app(row(y: 900)))
-                    == .offScreen(.outsideApp(frame: row(y: 900).frame, app: screen)))
-            let collapsed = node("row", CGRect(x: 0, y: 500, width: 400, height: 0))
-            #expect(ScreenPresence(of: moved, in: app(collapsed)) == .offScreen(.noArea(collapsed.frame)))
+                ScreenPresence(of: element, in: app(row(y: y)))
+                    == .offScreen(.frameMismatch(matches: 1, frame: element.frame)))
         }
 
         @Test func `an element the app does not hold is left to hittability inside the screen only`() {
@@ -163,7 +161,7 @@
             let element = row(y: 200)
             #expect(
                 ScreenPresence(of: element, in: app(row(y: 100), row(y: 150)))
-                    == .offScreen(.ambiguous(matches: 2, frame: element.frame)))
+                    == .offScreen(.frameMismatch(matches: 2, frame: element.frame)))
         }
     }
 #endif

@@ -41,7 +41,11 @@ struct OnScreenScreen: View {
             Spacer()
         }
         .sheet(isPresented: $sheetShown) {
-            Text("Sheet").accessibilityIdentifier("sheet")
+            VStack {
+                Text("Sheet").accessibilityIdentifier("sheet")
+                // Looks like the first row behind the sheet, at another place.
+                Text("Row 0").accessibilityIdentifier("row-0")
+            }
         }
     }
 

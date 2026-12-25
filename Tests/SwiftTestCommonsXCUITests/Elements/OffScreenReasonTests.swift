@@ -29,9 +29,9 @@
                     + "(x: 0.0, y: 0.0, width: 100.0, height: 200.0)."
             ),
             (
-                .ambiguous(matches: 3, frame: frame),
-                "3 elements in the app's snapshot match it, and none has its frame "
-                    + "(x: 1.0, y: 2.5, width: 3.0, height: 4.0)."
+                .frameMismatch(matches: 3, frame: frame),
+                "No matching element in the app's snapshot has its frame "
+                    + "(x: 1.0, y: 2.5, width: 3.0, height: 4.0); 3 matched."
             ),
             (.notHeld, "The app's snapshot does not hold it, and it is not hittable."),
         ])

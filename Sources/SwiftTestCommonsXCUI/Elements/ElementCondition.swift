@@ -125,9 +125,11 @@
         /// it outside its own frame. Touching an edge is not being inside.
         ///
         /// A look snapshots the element and the app, and finds the element among the app's nodes by
-        /// type, identifier, and label. Of several such nodes, only those with the element's frame
-        /// count. A single one is taken to be the element, so give elements distinct identifiers or
-        /// labels. A query element that matches several elements is unmet.
+        /// type, identifier, and label. Only a node that also has the element's frame counts, so a
+        /// look-alike elsewhere is never taken for it. An element that moves between the two
+        /// snapshots is not on screen until it settles, and one that never stops moving does not
+        /// become so. A look-alike with exactly the same frame cannot be told apart. A query element
+        /// that matches several elements is unmet.
         ///
         /// An element that the app's snapshot leaves out counts only when it is hittable within the
         /// app's frame. That lets the button of a system alert count, while an element behind a

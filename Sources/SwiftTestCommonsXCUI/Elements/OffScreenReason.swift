@@ -13,8 +13,8 @@
         case outsideApp(frame: CGRect, app: CGRect)
         /// Nothing of the element's frame is left inside a container that holds it.
         case cutOff(frame: CGRect, container: CGRect)
-        /// Several nodes look like the element, and none has its frame.
-        case ambiguous(matches: Int, frame: CGRect)
+        /// Nodes look like the element, but none has its frame.
+        case frameMismatch(matches: Int, frame: CGRect)
         /// No node looks like the element, and it is not hittable either.
         case notHeld
 
@@ -30,8 +30,8 @@
                 "Its frame \(text(frame)) lies outside the app's frame \(text(app))."
             case .cutOff(let frame, let container):
                 "Its frame \(text(frame)) is cut off by a container with frame \(text(container))."
-            case .ambiguous(let matches, let frame):
-                "\(matches) elements in the app's snapshot match it, and none has its frame \(text(frame))."
+            case .frameMismatch(let matches, let frame):
+                "No matching element in the app's snapshot has its frame \(text(frame)); \(matches) matched."
             case .notHeld:
                 "The app's snapshot does not hold it, and it is not hittable."
             }
